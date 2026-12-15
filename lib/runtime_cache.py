@@ -38,7 +38,7 @@ class RuntimeCacheRecord:
         return max(0.0, (current - self.fetched_at).total_seconds())
 
     def is_fresh(self, ttl_seconds: int, now: datetime | None = None) -> bool:
-        return self.age_seconds(now) <= ttl_seconds
+        return ttl_seconds > 0 and self.age_seconds(now) <= ttl_seconds
 
     def to_payload(self) -> dict[str, Any]:
         return {

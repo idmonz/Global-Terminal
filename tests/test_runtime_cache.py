@@ -61,3 +61,13 @@ def test_runtime_cache_returns_stale_fallback_on_fetch_failure():
     assert status.ok
     assert status.is_cached
     assert "using stale cache" in (status.warning or "")
+
+
+def test_zero_ttl_expires_even_with_identical_clock():
+    from datetime import datetime, timezone
+    from lib.runtime_cache import RuntimeCacheRecord
+
+    instant = datetime(2026, 6, 16, tzinfo=timezone.utc)
+    record = RuntimeCacheRecord("example", {}, "test", "test", "", instant)
+    assert not record.is_fresh(0, now=instant)
+    assert record.is_fresh(1, now=instant)

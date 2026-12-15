@@ -1,0 +1,930 @@
+.nx {
+  --ground: #0d0e10;
+  --sheet: #191a1e;
+  --raised: #222428;
+  --ink: #f3f5f5;
+  --sub: #b4b9c1;
+  --edge: #34363c;
+  --mint: #85eaca;
+  --active: #203e38;
+  --up: #b2e978;
+  --down: #ff8c96;
+  --logic: #c4aeff;
+  --clock: #ffd18a;
+  --grid: #ffffff18;
+  --land: #537d79;
+  --coast: #90bea1;
+  color-scheme: dark;
+  background: var(--ground);
+  color: var(--ink);
+  font:
+    14px/1.5 "Segoe UI",
+    "Malgun Gothic",
+    system-ui,
+    sans-serif;
+  min-height: 100dvh;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  letter-spacing: 0.005em;
+}
+.nx[data-light="true"] {
+  --ground: #f4f5f6;
+  --sheet: #fff;
+  --raised: #edf0f2;
+  --ink: #171b20;
+  --sub: #525967;
+  --edge: #c9cdd2;
+  --mint: #006650;
+  --active: #d4f5e9;
+  --up: #395e07;
+  --down: #af213a;
+  --logic: #562ea0;
+  --clock: #764208;
+  --grid: #2228;
+  color-scheme: light;
+}
+.nx * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.nx
+  :where(
+    h1,
+    h2,
+    p,
+    small,
+    em,
+    b,
+    main,
+    section,
+    aside,
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    a,
+    header,
+    nav
+  ) {
+  margin: 0;
+  padding: 0;
+  letter-spacing: inherit;
+  background: none;
+  border: none;
+  color: inherit;
+  line-height: inherit;
+}
+.nx header,
+.nx nav,
+.nx .row,
+.nx button,
+.nx em,
+.nx h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.nx .wrap {
+  flex-wrap: wrap;
+}
+.nx .stack {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+.nx .push {
+  margin-left: auto;
+}
+.nx .stack > * {
+  flex-shrink: 0;
+}
+.nx h1 {
+  font-size: clamp(25px, 2.25vw, 38px);
+  line-height: 1.2;
+  font-weight: 550;
+  letter-spacing: -0.04em;
+  margin: 15px 0;
+}
+.nx h2 {
+  font-weight: 600;
+  font-size: 18px;
+  line-height: 1.32;
+  letter-spacing: -0.02em;
+  margin: 10px 0;
+}
+.nx p {
+  font-size: 14px;
+  margin: 11px 0 17px;
+  color: var(--sub);
+  line-height: 1.65;
+}
+.nx small,
+.nx label,
+.nx summary {
+  font-size: 12px;
+  display: block;
+  color: var(--sub);
+}
+.nx small {
+  font-weight: 450;
+}
+.nx em {
+  color: var(--mint);
+  font-style: normal;
+  letter-spacing: 0.04em;
+  font-size: 12px;
+  font-weight: 650;
+}
+.nx .neg {
+  color: var(--down);
+}
+.nx .pos {
+  color: var(--up);
+}
+.nx strong {
+  color: var(--clock);
+}
+.nx button,
+.nx a,
+.nx summary {
+  min-height: 34px;
+  font-size: 13px;
+  padding: 7px 11px;
+  cursor: pointer;
+  border-radius: 7px;
+  text-decoration: none;
+  text-align: left;
+  gap: 7px;
+  transition: background 0.14s;
+  line-height: 1.4;
+}
+.nx button svg,
+.nx em svg,
+.nx h2 svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.7;
+  flex: none;
+}
+.nx button:hover,
+.nx a:hover,
+.nx .soft,
+.nx summary:hover {
+  background: var(--raised);
+}
+.nx button[aria-pressed="true"] {
+  color: var(--mint);
+  background: var(--active);
+}
+.nx button.cta {
+  background: #8be6c6;
+  color: #08221d;
+  padding: 10px 16px;
+  font-weight: 650;
+  border-radius: 9px;
+}
+.nx button.cta:hover {
+  background: #b5f5dd;
+}
+.nx :focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: -2px;
+}
+.nx button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.nx input,
+.nx select,
+.nx textarea {
+  display: block;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.4;
+  background: var(--ground);
+  color: var(--ink);
+  width: 100%;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  min-height: 36px;
+  padding: 6px 10px;
+}
+.nx .row > input {
+  width: auto;
+  max-width: 100%;
+}
+.nx input[type="range"] {
+  width: 100%;
+  accent-color: var(--mint);
+  padding: 0;
+  min-height: 18px;
+}
+.nx label :is(input, select) {
+  margin-top: 4px;
+}
+.nx header {
+  height: 57px;
+  padding: 0 22px;
+  background: linear-gradient(var(--raised), var(--sheet));
+  border-bottom: 1px solid var(--edge);
+}
+.nx header .brand {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  padding-left: 0;
+  margin-right: 25px;
+}
+.nx .brand svg {
+  color: var(--mint);
+  width: 28px;
+  height: 28px;
+}
+.nx header .row {
+  gap: 2px;
+}
+.nx header button {
+  white-space: nowrap;
+  flex: none;
+}
+.nx nav {
+  overflow: auto;
+  scrollbar-width: none;
+  gap: 1px;
+  height: 100%;
+}
+.nx nav button {
+  color: var(--sub);
+  height: 100%;
+  border-radius: 0;
+  font-size: 14px;
+  padding: 0 clamp(9px, 1vw, 22px);
+}
+.nx nav [aria-current="page"] {
+  box-shadow: inset 0 -2px var(--mint);
+  color: var(--ink);
+  font-weight: 600;
+}
+.nx .bar {
+  min-height: 39px;
+  overflow-x: auto;
+  padding: 0 22px;
+  font-size: 12px;
+  color: var(--sub);
+  background: var(--sheet);
+  border-bottom: 1px solid var(--edge);
+  scrollbar-width: thin;
+}
+.nx .bar > * {
+  white-space: nowrap;
+  flex: none;
+}
+.nx .bar .push {
+  flex: 1;
+}
+.nx .bar b {
+  color: var(--ink);
+}
+.nx .bar input {
+  border: none;
+  font-size: 12px;
+  background: transparent;
+  padding: 0;
+  width: 161px;
+  min-height: 30px;
+}
+.nx .bar em {
+  font-size: 11px;
+}
+.nx .bar em:before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.nx dialog {
+  margin: auto;
+  padding: 22px;
+  background: var(--sheet);
+  border: 1px solid var(--edge);
+  border-radius: 15px;
+  width: min(470px, 94vw);
+  max-height: 75vh;
+  color: inherit;
+}
+.nx dialog::backdrop {
+  background: #0009;
+}
+.nx .toast,
+.nx .err {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--active);
+  padding: 8px 20px;
+  color: var(--mint);
+  position: sticky;
+  top: 0;
+  z-index: 8;
+}
+.nx .err {
+  color: var(--down);
+  background: var(--raised);
+}
+.nx .home,
+.nx .split,
+.nx .studio {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr 0.95fr;
+  gap: 14px;
+  padding: clamp(13px, 1.5vw, 34px);
+  min-height: calc(100dvh - 96px);
+}
+.nx .duo {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  max-width: 1450px;
+  margin: auto;
+}
+.nx .box {
+  background: linear-gradient(135deg, var(--raised), var(--sheet) 55%);
+  border-radius: 18px;
+  padding: clamp(16px, 1.75vw, 36px);
+  border: 1px solid var(--edge);
+  box-shadow: 0 6px 22px #0000000b;
+}
+.nx .centered {
+  margin: 24px auto;
+  max-width: 720px;
+}
+.nx .cop {
+  background:
+    radial-gradient(ellipse at 80% 8%, #197369, transparent 58%),
+    linear-gradient(155deg, #153432, #15191b 78%);
+  --sub: #d1e5df;
+  --ink: #f7fffb;
+  --mint: #adffe4;
+  --edge: #ffffff33;
+  --raised: #29554b;
+  --active: #15463a;
+  color: var(--ink);
+}
+.nx .cop h2 {
+  font-size: 26px;
+  font-weight: 500;
+  letter-spacing: -0.045em;
+}
+.nx .orb {
+  width: 100%;
+  max-height: 295px;
+  display: block;
+  margin: 8px auto;
+}
+.nx .trend {
+  height: 140px;
+  width: 100%;
+  margin: 14px 0;
+  color: var(--mint);
+}
+.nx .line {
+  padding: 13px 0;
+  border-top: 1px solid var(--edge);
+  width: 100%;
+  border-radius: 0;
+}
+.nx .line .line {
+  padding: 10px 0;
+}
+.nx .line p {
+  font-size: 13px;
+  margin: 6px 0;
+}
+.nx .quote {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 1fr 0.8fr;
+  width: 100%;
+  text-align: right;
+  align-items: center;
+  border-top: 1px solid var(--edge);
+  border-radius: 0;
+  padding: 12px 0;
+  gap: 6px;
+}
+.nx .quote b {
+  text-align: left;
+}
+.nx .micro {
+  width: 98%;
+  height: 25px;
+  color: var(--mint);
+}
+.nx .split,
+.nx .studio {
+  grid-template-columns: minmax(0, 1fr) minmax(375px, 31%);
+  padding: 0;
+  gap: 0;
+}
+.nx .pad {
+  padding: 20px;
+}
+.nx .dock,
+.nx .studio aside {
+  border-left: 1px solid var(--edge);
+  background: var(--sheet);
+  padding: 18px;
+  overflow: auto;
+  max-height: calc(100dvh - 96px);
+}
+.nx .split button,
+.nx .studio button {
+  border-radius: 5px;
+}
+.nx .split .row,
+.nx .studio .row {
+  gap: 5px;
+}
+.nx .matrix {
+  display: grid;
+  grid-template-columns: 1.2fr 1.5fr 1.2fr 0.9fr 1.1fr;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 0;
+}
+.nx .market .pad {
+  padding: 8px 14px;
+}
+.nx .market .quote {
+  font-size: 12px;
+  padding: 8px 0;
+}
+.nx .charts {
+  display: grid;
+  grid-template-rows: 1fr;
+  height: clamp(370px, calc(100dvh - 320px), 900px);
+}
+.nx .pair {
+  grid-template-rows: minmax(0, 1.55fr) minmax(0, 1fr);
+}
+.nx .plot {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+.nx .scroll {
+  overflow: auto;
+  max-height: 400px;
+}
+.nx table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+}
+.nx th,
+.nx td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--edge);
+  font-weight: 450;
+}
+.nx th {
+  color: var(--sub);
+  position: sticky;
+  top: 0;
+  background: var(--sheet);
+}
+.nx pre {
+  padding: 12px;
+  margin: 10px 0;
+  white-space: pre-wrap;
+  max-height: 310px;
+  font-size: 12px;
+  overflow: auto;
+  background: var(--ground);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+}
+.nx .studio {
+  grid-template-columns: 245px minmax(0, 1fr) 304px;
+}
+.nx .studio aside:first-child {
+  border-left: none;
+  border-right: 1px solid var(--edge);
+}
+.nx .dot {
+  background:
+    radial-gradient(circle, var(--edge) 0.8px, transparent 1px) 0 0/17px 17px,
+    var(--ground);
+}
+.nx .tools {
+  padding: 12px;
+  background: var(--sheet);
+  border-bottom: 1px solid var(--edge);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.nx .tree {
+  margin: 34px auto;
+  max-width: 850px;
+  padding: 0 5%;
+  overflow-x: auto;
+}
+.nx .branch {
+  padding-left: 27px;
+  margin-left: 20px;
+  border-left: 1px solid var(--sub);
+}
+.nx .tree .block {
+  font-size: 1em;
+  width: 100%;
+  position: relative;
+  border: 1px solid var(--edge);
+  border-left: 4px solid var(--hue);
+  margin: 11px 0;
+  padding: 13px 18px;
+  gap: 15px;
+  background: var(--raised);
+  box-shadow: 0 4px 15px #0001;
+  --hue: var(--logic);
+}
+.nx .tree .block.compare {
+  --hue: var(--mint);
+}
+.nx .tree .temporal {
+  --hue: var(--clock);
+}
+.nx .tree b {
+  color: var(--hue);
+  font-size: 0.87em;
+}
+.nx .tree .block[aria-pressed="true"] {
+  border-color: var(--hue);
+  color: var(--ink);
+  background: var(--sheet);
+}
+.nx .branch > .block:before {
+  content: "";
+  height: 1px;
+  width: 27px;
+  position: absolute;
+  left: -31px;
+  background: var(--sub);
+}
+.nx .activate {
+  background: var(--sheet);
+  border-top: 1px solid var(--edge);
+}
+.nx .activate .row {
+  margin: 12px 0;
+}
+.nx .activate input[type="number"] {
+  max-width: 98px;
+}
+.nx .lab {
+  grid-template-columns: 310px minmax(0, 1fr);
+}
+.nx .lab aside {
+  border-right: 1px solid var(--edge);
+}
+.nx .curve {
+  height: 315px;
+  width: 100%;
+  display: block;
+  padding: 8px 0;
+}
+.nx .weight {
+  background: var(--mint);
+  height: 5px;
+  margin: 8px 0;
+}
+.nx .atlas {
+  position: relative;
+  background: radial-gradient(ellipse at 46% 66%, #192b3b, #080c12 77%);
+  height: calc(100dvh - 96px);
+  min-height: 590px;
+  isolation: isolate;
+}
+.nx .geo {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.nx .geo canvas {
+  touch-action: none;
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+.nx .pc-flat {
+  position: relative;
+  aspect-ratio: 2;
+  width: min(100%, 145vh);
+}
+.nx .pc-flat svg {
+  width: 100%;
+}
+.nx .pc-flat button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  color: white;
+  background: #13171eaa;
+}
+.nx .pc-flat button i {
+  border-radius: 50%;
+  width: 12px;
+  height: 12px;
+  background: #ffb654;
+  display: block;
+}
+.nx .float {
+  position: absolute;
+  padding: 14px;
+  background: color-mix(in srgb, var(--sheet) 94%, transparent);
+  border: 1px solid var(--edge);
+  box-shadow: 0 14px 38px #0003;
+  border-radius: 12px;
+  overflow: auto;
+  max-height: calc(100% - 120px);
+}
+.nx .layer {
+  left: 20px;
+  top: 20px;
+}
+.nx .layers {
+  display: grid;
+  gap: 4px;
+  padding-top: 10px;
+}
+.nx .info {
+  right: 20px;
+  top: 20px;
+  max-width: min(320px, 30vw);
+}
+.nx .timeline {
+  bottom: 18px;
+  left: 8%;
+  right: 8%;
+}
+.nx .timeline small {
+  white-space: nowrap;
+}
+.nx .mobile {
+  display: none;
+}
+@media (min-width: 1800px) {
+  .nx .home {
+    padding: 32px 4vw;
+  }
+  .nx .studio {
+    grid-template-columns: 300px 1fr 355px;
+  }
+  .nx .quote {
+    padding: 17px 0;
+  }
+  .nx .trend {
+    height: 184px;
+  }
+}
+@media (max-width: 1150px) {
+  .nx .home:not(.duo) {
+    grid-template-columns: 1.22fr 1fr;
+  }
+  .nx .home:not(.duo) .cop {
+    grid-column: 1/-1;
+  }
+  .nx .studio {
+    grid-template-columns: 198px minmax(0, 1fr) 244px;
+  }
+  .nx .tree {
+    padding: 0 2%;
+  }
+  .nx .branch {
+    padding-left: 12px;
+    margin-left: 12px;
+  }
+  .nx .tree .block {
+    gap: 8px;
+    padding: 12px;
+  }
+  .nx .branch > .block:before {
+    width: 12px;
+    left: -16px;
+  }
+  .nx header .brand {
+    margin-right: 3px;
+  }
+  .nx header {
+    padding: 0 10px;
+  }
+}
+@media (max-width: 920px) {
+  .nx header {
+    flex-wrap: wrap;
+    height: auto;
+    gap: 0;
+  }
+  .nx header nav {
+    order: 3;
+    flex-basis: 100%;
+    height: 40px;
+  }
+  .nx .split,
+  .nx .studio {
+    display: flex;
+    flex-direction: column;
+  }
+  .nx .matrix {
+    grid-template-columns: 1.1fr 1.4fr 1fr;
+  }
+  .nx .dock,
+  .nx .studio aside {
+    max-height: none;
+  }
+  .nx .studio aside:first-child {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .nx .studio aside h2 {
+    grid-column: 1/-1;
+  }
+  .nx .studio .stack {
+    gap: 9px;
+  }
+  .nx .wide {
+    display: none;
+  }
+  .nx .mobile {
+    display: block;
+  }
+  .nx .studio .tree {
+    margin: 15px auto;
+  }
+  .nx .bar {
+    padding: 0 12px;
+  }
+  .nx .atlas {
+    height: auto;
+    min-height: 0;
+    padding-bottom: 10px;
+  }
+  .nx .geo {
+    position: relative;
+    height: 52vh;
+    min-height: 315px;
+  }
+  .nx .float {
+    position: relative;
+    inset: auto;
+    max-height: none;
+    margin: 6px 8px;
+    padding: 10px;
+  }
+  .nx .info {
+    max-width: none;
+  }
+  .nx .layers {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .nx .timeline {
+    position: sticky;
+    bottom: 6px;
+  }
+  .nx .layer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .nx .market .charts {
+    height: 58vh;
+  }
+  .nx .studio .tools {
+    padding: 5px;
+  }
+  .nx .studio .tools small {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .nx .home,
+  .nx .home:not(.duo) {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .nx .home > .stack {
+    display: contents;
+  }
+  .nx .home > .stack > :nth-child(2) {
+    order: 2;
+  }
+  .nx .box,
+  .nx .pad,
+  .nx .studio aside,
+  .nx .dock {
+    padding: 14px;
+  }
+  .nx .quote {
+    grid-template-columns: 1fr 0.72fr 1fr 0.75fr;
+  }
+  .nx .row {
+    gap: 5px;
+  }
+  .nx header button,
+  .nx nav button,
+  .nx button {
+    min-height: 40px;
+    padding: 8px;
+  }
+  .nx .studio .tree .block {
+    padding: 10px 7px;
+    flex-wrap: wrap;
+  }
+  .nx .block small {
+    display: none;
+  }
+  .nx .studio .tools {
+    position: sticky;
+    bottom: 0;
+  }
+  .nx .home {
+    padding: 8px;
+  }
+  .nx .bar button {
+    max-width: 150px;
+    overflow: hidden;
+  }
+  .nx .curve {
+    height: 225px;
+  }
+  .nx .stack {
+    gap: 10px;
+  }
+  .nx .bar {
+    gap: 8px;
+  }
+  .nx .quote {
+    font-size: 12px;
+  }
+  .nx .studio aside:first-child {
+    padding: 10px;
+    gap: 7px;
+  }
+  .nx .studio aside:first-child h2 {
+    margin: 0;
+  }
+  .nx .studio .branch {
+    margin-left: 5px;
+  }
+  .nx .orb {
+    max-height: 186px;
+  }
+  .nx h2 {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nx * {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+.nx td,
+.nx th {
+  max-width: none;
+  text-align: right;
+  color: var(--ink);
+}
+.nx .plot table,
+.nx .plot td {
+  min-width: 0;
+  max-width: none;
+  padding: 0;
+  border: 0;
+}
+.nx .plot tbody tr {
+  background: transparent;
+}
+.nx .plot a {
+  padding: 0;
+  min-height: 0;
+}
+.nx .plot {
+  width: 100%;
+}
+.nx .split .dock {
+  scrollbar-width: thin;
+}
+.nx .stack .wide .line {
+  padding: 8px 4px;
+}
+@media (max-width: 920px) {
+  .nx .studio .wide {
+    display: none;
+  }
+}

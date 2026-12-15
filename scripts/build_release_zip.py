@@ -16,6 +16,7 @@ MANIFEST_NAME = "release_manifest.json"
 
 INCLUDE_ROOTS = [
     "AGENTS.md",
+    "NEXT_EXECUTION_PLAN.md",
     ".agents",
     ".github",
     ".gitignore",

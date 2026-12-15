@@ -1,0 +1,208 @@
+import type { DeskData, Instrument } from "@/lib/personal";
+import type { RadarClient, Setup } from "../personal/useRadar";
+export const screens = [
+  "Home",
+  "Markets",
+  "Radar",
+  "Studio",
+  "Lab",
+  "World",
+  "Portfolio",
+  "Memory",
+  "Copilot",
+  "Profile",
+] as const;
+export type Screen = (typeof screens)[number];
+export const tf = ["15m", "1h", "4h", "1d"];
+export const unit = (s: string) => [900, 3600, 14400, 86400][tf.indexOf(s)];
+export const cryptoList = ["BTCUSDT", "ETHUSDT", "SOLUSDT"];
+export const epoch = (s: string) => Date.parse(s) / 1000;
+export const iso = (t: number) => new Date(t * 1000).toISOString().slice(0, 16);
+export const stamp = (t: number) => iso(t).replace("T", " ");
+export const fmt = (n?: number | null, d = 2) =>
+  n == null || !Number.isFinite(n)
+    ? "—"
+    : n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+export const save = (name: string, obj: unknown) => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" }));
+  a.download = name + ".json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+export type NodeSpec = {
+  id: string;
+  type: string;
+  children?: NodeSpec[];
+  bars?: number;
+  tf?: string;
+  indicator?: string;
+  period?: number;
+  field?: string;
+  unit?: "ticks";
+  value?: number;
+  op?: string;
+};
+export type Spec = {
+  schema_version: "3.0.0";
+  strategy_id: string;
+  title: string;
+  symbol: string;
+  version: number;
+  cadence: string;
+  requires: Record<string, string>;
+  root: NodeSpec;
+};
+export type Published = { hash: string; spec: Spec };
+export type Selection = {
+  version: string;
+  activation: string | null;
+  t: number;
+  experiment: string | null;
+  revision: string | null;
+  tf: string;
+};
+export type Place = Selection & {
+  view: Screen;
+  symbol: string;
+  event: string;
+  episode: string;
+  origin: Screen;
+};
+export const detached = { version: "", activation: null, experiment: null, revision: null, episode: "" };
+export const selection = (p: Place): Selection => ({
+  version: p.version,
+  activation: p.activation,
+  t: p.t,
+  tf: p.tf,
+  experiment: p.experiment,
+  revision: p.revision,
+});
+export const pick = (v: Published) => ({
+  ...detached,
+  version: v.hash,
+  symbol: v.spec.symbol,
+  tf: v.spec.cadence || "15m",
+});
+export type Trace = {
+  time: string;
+  state: string;
+  truth?: string;
+  reason?: string;
+  trace: {
+    id: string;
+    state: string;
+    interval: string;
+    expected: string;
+    unit: string;
+    reason: string;
+    actual: null | { left?: string; right?: string; close?: number; average?: string };
+    available_at?: string;
+  }[];
+};
+export type Act = Omit<Setup, "version" | "latest"> & {
+  version: Published;
+  lifecycle: string;
+  generation: number;
+  policy: string;
+  after: number;
+  ttl: number;
+  latest: null | (Trace & { required: number; matched: number; unknown: number });
+};
+export type EventRow = NonNullable<RadarClient["snapshot"]>["events"][number] & {
+  run_mode: string;
+  episode: string;
+  pinned: boolean;
+  whyNow: string;
+};
+export type Profile = {
+  goal: string;
+  method: string;
+  tf: string;
+  watchlist: string[];
+  risk: string;
+  notes: string;
+};
+export type Note = { text: string; key: string; tags: string[]; context: Selection; symbol: string };
+export type Metrics = Record<string, number>;
+export type Experiment = {
+  key: string;
+  dataset: string;
+  version: string;
+  symbol: string;
+  revision: string | null;
+  until: number;
+  settings: Record<string, number>;
+  metrics: Metrics;
+};
+export type Revision = {
+  key: string;
+  parent: string | null;
+  version: string;
+  t: number;
+  close: number;
+  symbol: string;
+  known_at: number;
+  dataset: string;
+  changed_count: number;
+};
+export type Snapshot = Omit<NonNullable<RadarClient["snapshot"]>, "library" | "items" | "events"> & {
+  items: Act[];
+  events: EventRow[];
+  attention: EventRow[];
+  attentionCount: number;
+  library: Published[];
+  research: {
+    profile: Profile | null;
+    notes: Note[];
+    experiments: Experiment[];
+    revisions: Revision[];
+    capabilities: {
+      types: string[];
+      operators: string[];
+      fields: string[];
+      indicators: string[];
+      requires: Spec["requires"];
+    };
+  };
+};
+export type Desk = {
+  s: Snapshot;
+  p: Place;
+  data: DeskData;
+  end: number;
+  start: number;
+  go: (view: Screen, next?: Partial<Place>, replace?: boolean) => void;
+  asset: Instrument;
+  l: (en: string, ko: string) => string;
+  r: RadarClient;
+  version?: Published;
+  light: boolean;
+  ko: boolean;
+};
+export function priceRows(raw: number[][], end: number, frame: string, native = "15m") {
+  const stride = unit(frame),
+    n = stride / unit(native),
+    out: number[][] = [];
+  for (let i = 0; i < raw.length; i++) {
+    const [t, , , , c] = raw[i];
+    if (t > end) break;
+    if (t % stride || i < n - 1) continue;
+    const rows = raw.slice(i + 1 - n, i + 1);
+    if (rows.some(([time], j) => time !== t - (n - j - 1) * unit(native))) continue;
+    out.push([
+      t,
+      rows[0][1],
+      Math.max(...rows.map((v) => v[2])),
+      Math.min(...rows.map((v) => v[3])),
+      c,
+      rows.reduce((sum, v) => sum + v[5], 0),
+    ]);
+  }
+  return out;
+}
+export function bars(a: Instrument, t: number, f: string) {
+  return a.series["15m"]
+    ? priceRows(a.series["15m"], t, f)
+    : priceRows(a.series["1d"] || [], t, "1d", "1d");
+}

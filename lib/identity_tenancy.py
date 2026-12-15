@@ -243,7 +243,30 @@ def validate_return_to(value: Any) -> str:
     return candidate
 
 
-def validate_preference_body(body: Any) -> dict[str, Any]:
+RESEARCH_KEY = "research-versions-v1"
+PROFILE_KEY = "investor-profile-v1"
+_PROFILE = json.loads((Path(__file__).resolve().parents[1] / "static" / "investor-profile-v1.json").read_text())
+
+
+def validate_investor_profile(value: dict[str, Any]) -> None:
+    if set(value) != set(_PROFILE["valid"]):
+        raise ValueError("Expected a complete investor profile v1.")
+    if type(value["version"]) is not int or value["version"] != 1:
+        raise ValueError("Invalid profile version.")
+    for field, choices in _PROFILE["enums"].items():
+        if type(value[field]) is not str or value[field] not in choices:
+            raise ValueError(f"Invalid {field}.")
+    for field in _PROFILE["booleans"]:
+        if type(value[field]) is not bool:
+            raise ValueError(f"Invalid {field}.")
+    assets = value["assets"]
+    if (not isinstance(assets, list) or not 1 <= len(assets) <= len(_PROFILE["universe"])
+            or any(type(a) is not str or a not in _PROFILE["universe"] for a in assets)
+            or len(set(assets)) != len(assets)):
+        raise ValueError("Invalid asset list.")
+
+
+def validate_preference_body(body: Any, key: str = "") -> dict[str, Any]:
     if not isinstance(body, dict):
         raise ValueError("Preference body must be an object.")
     if any(key in body for key in ("tenant_id", "user_id", "owner_user_id")):
@@ -252,6 +275,15 @@ def validate_preference_body(body: Any) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise ValueError("Preference value must be an object.")
     expected = body.get("expected_version")
+    if key.strip().lower() == PROFILE_KEY:
+        if set(body) != {"value", "expected_version"} or type(expected) is not int:
+            raise ValueError("Invalid profile request.")
+        validate_investor_profile(value)
+    if key.strip().lower() == RESEARCH_KEY:
+        from .orbit_strategy import verify_history
+        if set(body) != {"value", "expected_version"} or type(expected) is not int or set(value) != {"versions"}:
+            raise ValueError("Invalid version request.")
+        verify_history(value["versions"])
     if not isinstance(expected, int) or expected < 0:
         raise ValueError("expected_version must be a non-negative integer.")
     encoded = json.dumps(value, ensure_ascii=False, sort_keys=True).encode("utf-8")
@@ -326,7 +358,7 @@ class SQLiteTenantPreferenceAdapter:
         tenant_id, user_id = _require_authenticated(context)
         normalized = _validate_key(key)
         validated = validate_preference_body(
-            {"value": value, "expected_version": expected_version}
+            {"value": value, "expected_version": expected_version}, normalized
         )
         existing = execute_query(
             "SELECT * FROM tenant_workspace_preferences WHERE tenant_id = ? AND preference_key = ?",
@@ -338,6 +370,10 @@ class SQLiteTenantPreferenceAdapter:
         current_version = int((existing or {}).get("version") or 0)
         if current_version != validated["expected_version"]:
             raise PreferenceConflict(current_version)
+        if normalized == RESEARCH_KEY:
+            from .orbit_strategy import require_append
+            previous = json.loads(existing["value_json"])["versions"] if existing else []
+            require_append(previous, value["versions"])
         if not existing:
             count = execute_query(
                 "SELECT COUNT(*) AS count FROM tenant_workspace_preferences WHERE tenant_id = ?",
@@ -352,27 +388,35 @@ class SQLiteTenantPreferenceAdapter:
         resource_id = str((existing or {}).get("resource_id") or new_id("pref"))
         version = current_version + 1
         if existing:
-            execute_query(
+            changed = execute_query(
                 """
                 UPDATE tenant_workspace_preferences
                 SET owner_user_id = ?, value_json = ?, version = ?, updated_at = ?
-                WHERE tenant_id = ? AND resource_id = ?
+                WHERE tenant_id = ? AND resource_id = ? AND version = ?
                 """,
-                (user_id, json_dumps(validated["value"]), version, now, tenant_id, resource_id),
+                (user_id, json_dumps(validated["value"]), version, now, tenant_id, resource_id, current_version),
                 db_path=self.db_path,
             )
+            if changed != 1:
+                raise PreferenceConflict(int((self.get(context, normalized) or {}).get("version", 0)))
         else:
-            execute_query(
+            changed = execute_query(
                 """
                 INSERT INTO tenant_workspace_preferences (
                     resource_id, tenant_id, owner_user_id, preference_key,
                     value_json, version, created_at, updated_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(tenant_id, preference_key) DO NOTHING
                 """,
                 (resource_id, tenant_id, user_id, normalized, json_dumps(validated["value"]), version, now, now),
                 db_path=self.db_path,
             )
-        return self.get(context, normalized) or {}
+            if changed != 1:
+                raise PreferenceConflict(int((self.get(context, normalized) or {}).get("version", 0)))
+        saved = self.get(context, normalized) or {}
+        if saved.get("version") != version or saved.get("resource_id") != resource_id:
+            raise PreferenceConflict(int(saved.get("version", 0)))
+        return saved
 
     def delete(
         self,
@@ -388,11 +432,13 @@ class SQLiteTenantPreferenceAdapter:
         if int(existing["version"]) != int(expected_version):
             raise PreferenceConflict(int(existing["version"]))
         changed = execute_query(
-            "DELETE FROM tenant_workspace_preferences WHERE tenant_id = ? AND resource_id = ?",
-            (tenant_id, resource_id),
+            "DELETE FROM tenant_workspace_preferences WHERE tenant_id = ? AND resource_id = ? AND version = ?",
+            (tenant_id, resource_id, expected_version),
             db_path=self.db_path,
         )
-        return bool(changed)
+        if not changed:
+            raise PreferenceConflict(int((self.get_by_id(context, resource_id) or {}).get("version", 0)))
+        return True
 
     def export(self, context: dict[str, Any]) -> dict[str, Any]:
         tenant_id, _ = _require_authenticated(context)
@@ -447,7 +493,7 @@ class InMemoryTenantPreferenceAdapter:
         row = {
             "resource_id": (current or {}).get("resource_id") or new_id("pref"),
             "preference_key": normalized,
-            "value": validate_preference_body({"value": value, "expected_version": expected_version})["value"],
+            "value": validate_preference_body({"value": value, "expected_version": expected_version}, normalized)["value"],
             "version": version + 1,
             "updated_at": _iso(),
             "source_status": "memory-test",

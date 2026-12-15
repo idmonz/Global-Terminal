@@ -1,0 +1,369 @@
+.pc .pc-inner {
+  max-width: 1720px;
+  width: 95%;
+}
+.pc .pc-title {
+  margin: 22px 0 14px;
+}
+.orbit-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(246px, 19vw, 315px);
+  align-items: start;
+  gap: 16px;
+}
+.orbit-layout.folded {
+  grid-template-columns: minmax(0, 1fr);
+}
+.orbit-center,
+.orbit-layout section,
+.orbit-layout .finance-chart-shell {
+  min-width: 0;
+  max-width: 100%;
+}
+.pc .orbit-rail {
+  position: sticky;
+  top: 80px;
+  max-height: calc(100dvh - 100px);
+  overflow: auto;
+}
+.orbit-inspect {
+  overflow-wrap: anywhere;
+}
+.orbit-inspect > small:first-child,
+.orbit-brief small {
+  color: var(--mint);
+  letter-spacing: 0.1em;
+  font-size: 11px;
+  font-weight: 650;
+}
+.orbit-inspect h3,
+.orbit-brief h2 {
+  margin: 10px 0 6px;
+  line-height: 1.45;
+}
+.pc .orbit-brief {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  background: linear-gradient(100deg, var(--active), var(--panel) 88%);
+  border: 0;
+  padding: 18px 22px;
+}
+.orbit-controls,
+.orbit-tabs {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 10px 0 16px;
+}
+.pc .orbit-controls label {
+  font-size: 12px;
+  color: var(--faint);
+}
+.pc .orbit-controls input,
+.pc select,
+.pc .orbit-controls > button,
+.pc .orbit-tabs button,
+.pc .studio input {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  padding: 7px;
+  border-radius: 7px;
+  min-height: 36px;
+  font-size: 13px;
+  max-width: 100%;
+  width: auto;
+}
+.pc .orbit-toggle {
+  margin-left: auto;
+}
+.pc .orbit-tabs button {
+  border: none;
+  color: var(--faint);
+  background: transparent;
+}
+.pc .orbit-tabs button[aria-pressed="true"] {
+  color: var(--mint);
+  background: var(--active);
+}
+.pc .orbit-pro {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.orbit-pro .pc-instrument {
+  grid-column: 1/-1;
+}
+.pc .orbit-item {
+  display: grid;
+  justify-content: stretch;
+  text-align: left;
+  width: 100%;
+  border-radius: 0;
+  border-bottom: 1px solid var(--edge);
+  gap: 6px;
+  padding: 14px 6px;
+  overflow-wrap: anywhere;
+}
+.orbit-item span,
+.orbit-inspect p {
+  font-size: 13px;
+  color: var(--faint);
+}
+.pc .pc-flat button[aria-pressed="true"] i {
+  outline: 2px solid var(--ink);
+  outline-offset: 5px;
+}
+.pc-flat button b {
+  position: absolute;
+  left: 70%;
+  top: 4px;
+  border-radius: 10px;
+  background: #ffd586;
+  color: #102034;
+  min-width: 16px;
+  font-size: 11px;
+}
+.pc .pc-stage .pc-flat button[aria-pressed="true"] i {
+  outline-color: white;
+}
+.pc summary {
+  cursor: pointer;
+  color: var(--mint);
+  padding: 10px 0;
+  font-size: 13px;
+}
+.orbit-table {
+  overflow: auto;
+  max-height: 290px;
+}
+.orbit-table table {
+  width: 100%;
+  white-space: nowrap;
+  color: var(--ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.orbit-table :is(th, td) {
+  padding: 8px;
+  text-align: right;
+  border-bottom: 1px solid var(--edge);
+}
+.pc .pc-foot {
+  flex-wrap: wrap;
+}
+.pc .finance-chart-footer {
+  background: #101923;
+  color: #e7f1ff;
+}
+.pc .finance-chart-footer a,
+.pc .finance-chart-footer span {
+  color: #9ce4dc;
+}
+@media (min-width: 1051px) and (max-width: 1510px) {
+  .pc .orbit-layout:not(.folded) .pc-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(296px, 0.74fr);
+    gap: 12px;
+  }
+  .orbit-layout:not(.folded) .pc-quote svg {
+    display: none;
+  }
+  .orbit-layout:not(.folded) .pc-quote {
+    grid-template-columns: auto 1fr auto auto;
+  }
+}
+@media (min-width: 1051px) and (max-width: 1320px) {
+  .pc .orbit-layout:not(.folded) .pc-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 1050px) {
+  .orbit-layout {
+    display: block;
+  }
+  .orbit-rail,
+  .pc .orbit-toggle {
+    display: none;
+  }
+  .pc .pc-inner {
+    width: 94%;
+  }
+  .pc .orbit-controls :is(button, input, select),
+  .pc .orbit-tabs button {
+    min-height: 42px;
+  }
+}
+@media (max-width: 840px) {
+  .pc .orbit-pro {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pc[data-density="Focus"] .pc-columns:not(.orbit-pro) .pc-feed {
+    order: -1;
+  }
+  .pc .orbit-brief {
+    padding: 15px;
+    flex-wrap: wrap;
+  }
+  .pc .pc-title p {
+    font-size: 12px;
+  }
+  .pc .orbit-tabs {
+    gap: 2px;
+  }
+  .pc .orbit-tabs button {
+    padding: 5px;
+    font-size: 12px;
+  }
+  .pc .orbit-controls {
+    margin-bottom: 10px;
+  }
+  .pc .pc-inner {
+    padding-bottom: 20px;
+  }
+  .pc .pc-event {
+    overflow-wrap: anywhere;
+  }
+  .pc .pc-row {
+    min-width: 0;
+  }
+  .pc .pc-title h1 {
+    font-size: 21px;
+  }
+}
+.pc .orbit-rail,
+.pc .orbit-center > section:not(.orbit-brief),
+.pc .studio section {
+  padding: 18px;
+}
+.pc .pc-instrument > .orbit-tabs,
+.pc .pc-instrument > details,
+.pc .pc-instrument > p,
+.pc .pc-feed > small {
+  margin-inline: 18px;
+}
+.pc .pc-instrument > .orbit-item {
+  padding: 18px;
+}
+.pc .pc-feed > small {
+  display: block;
+  margin-block: 10px;
+}
+.pc .studio {
+  display: grid;
+  grid-template-columns: minmax(210px, 1fr) minmax(0, 2.6fr) minmax(244px, 1.18fr);
+  gap: 14px;
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+.studio h2 {
+  margin: 12px 0;
+}
+.studio p {
+  line-height: 1.6;
+  margin: 10px 0;
+}
+.studio small {
+  line-height: 1.5;
+}
+.pc .studio fieldset {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0;
+  border: none;
+  padding: 0;
+  min-width: 0;
+}
+.studio legend,
+.studio section > small:first-child {
+  color: var(--mint);
+  letter-spacing: 0.06em;
+  margin-bottom: 12px;
+  font-size: 12px;
+}
+.pc .studio label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  margin: 10px 0;
+  min-width: 0;
+}
+.pc .studio :is(input, select) {
+  width: 100%;
+  min-width: 0;
+}
+.pc .studio .orbit-controls select {
+  width: auto;
+}
+.studio button:disabled {
+  opacity: 0.63;
+  cursor: not-allowed;
+}
+.pc .studio fieldset button:not(.pc-primary) {
+  background: var(--raised);
+  min-height: 40px;
+  justify-content: center;
+}
+.pc .studio .pc-primary {
+  justify-content: center;
+}
+.orbit-trace {
+  border-top: 1px solid var(--edge);
+  padding: 12px 0;
+  font-size: 13px;
+}
+.orbit-trace strong {
+  color: var(--mint);
+}
+@media (max-width: 1330px) {
+  .pc .studio {
+    grid-template-columns: minmax(195px, 1fr) minmax(0, 2.4fr);
+  }
+  .studio section:last-child {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 760px) {
+  .pc .studio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pc .studio section {
+    padding: 14px;
+  }
+  .pc .studio input,
+  .pc .studio select {
+    min-height: 42px;
+  }
+}
+.pc .finance-chart-shell {
+  background: #101923;
+}
+.pc .pc-head h2 {
+  overflow-wrap: anywhere;
+}
+.pc .pc-flat button {
+  padding: 0;
+  min-width: 44px;
+}
+@media (max-width: 540px) {
+  .pc .pc-title {
+    min-height: 76px;
+  }
+  .pc .pc-title p {
+    top: 38px;
+    line-height: 1.5;
+  }
+  .pc .pc-title h1 {
+    line-height: 1.1;
+  }
+  .pc .pc-title > div {
+    min-width: 0;
+  }
+  .pc .pc-title > .pc-primary {
+    flex: none;
+  }
+}
+.pc .orbit-loading {
+  min-height: 100dvh;
+}
