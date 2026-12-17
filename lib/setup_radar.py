@@ -15,7 +15,6 @@ from .radar_lifecycle import (
     REPLAY,
     REVISION,
     RadarError,
-    attention,
     episode,
     initialize,
     interval,
@@ -23,6 +22,7 @@ from .radar_lifecycle import (
     record_episode,
     sources,
 )
+from .radar_queue import ACK, attention,event_page,SCHEMA as QUEUE_SCHEMA
 from .research_workspace_db import get_connection, new_id, utc_now
 from .watchlist_alert_manager import WatchlistAlertManagerStore
 
@@ -36,6 +36,7 @@ TABLES = (
     "radar_version",
     "radar_episode",
     "radar_attention",
+    "radar_unread",
 )
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS radar_version(
@@ -162,7 +163,7 @@ def emit(db, owner, a, t, kind, revision, previous, run, supersedes=None):
 def annotate(a, result, dataset, run, t):
     trace = result["trace"]
     spec = a["version"]["spec"]
-    if spec["schema_version"] == "3.0.0":
+    if spec["schema_version"] in ("3.0.0","3.1.0"):
         state = {
             "TRUE": "CONFIRMED",
             "FALSE": "DEVELOPING" if any(p["state"] == "TRUE" for p in trace) else "WATCHING",
@@ -201,7 +202,7 @@ def annotate(a, result, dataset, run, t):
     )
     info["trace_hash"] = digest(result)
     info["run_mode"] = a.get("policy", REPLAY)
-    if spec["schema_version"] == "3.0.0":
+    if spec["schema_version"] in ("3.0.0","3.1.0"):
         info["dataset"] = dict(dataset, intervals=["15m", "1h", "4h", "1d"])
         info["cadence"] = spec["cadence"]
         if state != "CONFIRMED":
@@ -250,11 +251,11 @@ class SetupRadar(WatchlistAlertManagerStore):
         self.start = self.data["instruments"]["BTCUSDT"]["series"]["15m"][0][0]
         self.end = epoch(self.data["clock"])
         with get_connection(db_path) as db:
-            initialize(db, SCHEMA)
+            initialize(db, SCHEMA+QUEUE_SCHEMA)
 
     def publish(self, owner, version):
         spec = checked_version(version)
-        if spec["schema_version"] not in ("2.0.0", "3.0.0"):
+        if spec["schema_version"] not in ("2.0.0", "3.0.0","3.1.0"):
             raise RadarError("legacy_publish_in_studio")
         with get_connection(self.db_path) as db:
             db.execute("BEGIN IMMEDIATE")
@@ -303,7 +304,7 @@ class SetupRadar(WatchlistAlertManagerStore):
     def replay(self, owner, version, until):
         spec = checked_version(version)
         if (
-            spec["schema_version"] not in ("2.0.0", "3.0.0")
+            spec["schema_version"] not in ("2.0.0", "3.0.0","3.1.0")
             or type(until) != int
             or until % interval(spec)
             or not self.start <= until <= self.end
@@ -362,7 +363,7 @@ class SetupRadar(WatchlistAlertManagerStore):
             raise RadarError("invalid_observation")
         if spec.get("dataset", self.dataset["hash"]) != self.dataset["hash"]:
             raise RadarError("dataset_mismatch")
-        if spec["schema_version"] == "3.0.0" and policy == REPLAY:
+        if spec["schema_version"] in ("3.0.0","3.1.0") and policy == REPLAY:
             ttl = 8
         with get_connection(self.db_path) as db:
             db.execute("BEGIN IMMEDIATE")
@@ -627,6 +628,10 @@ class SetupRadar(WatchlistAlertManagerStore):
             db.execute("INSERT INTO radar_run(owner,id,body) VALUES(?,?,?)", (owner, run, canonical(summary)))
         return summary
 
+    def page(self, owner, cursor, limit, filters, cancel=None):
+        with get_connection(self.db_path) as db:
+            return event_page(db,owner,cursor,limit,filters,self.end,cancel)
+
     def overview(self, owner, before=0, limit=25):
         if (
             type(limit) is not int
@@ -643,7 +648,7 @@ class SetupRadar(WatchlistAlertManagerStore):
                     "SELECT body FROM radar_activation WHERE owner=? ORDER BY rowid DESC", (owner,)
                 )
             ]
-            join = " FROM radar_event e LEFT JOIN radar_ack a ON a.owner=e.owner AND a.event=e.id WHERE e.owner=?"
+            join = " FROM radar_event e" + ACK + " WHERE e.owner=?"
             unread = dict(
                 db.execute(
                     "SELECT e.activation,count(*)" + join + " AND a.event IS NULL GROUP BY e.activation",
@@ -710,7 +715,8 @@ class SetupRadar(WatchlistAlertManagerStore):
         with get_connection(self.db_path) as db:
             db.execute("BEGIN IMMEDIATE")
             one(db, "SELECT body FROM radar_event WHERE owner=? AND id=?", (owner, event))
-            if db.execute(
+            cleared=db.execute("DELETE FROM radar_unread WHERE owner=? AND event=?",(owner,event)).rowcount
+            if cleared or db.execute(
                 "INSERT OR IGNORE INTO radar_ack VALUES(?,?,?)", (owner, event, utc_now())
             ).rowcount:
                 audit(db, owner, "ack", event=event)
@@ -721,7 +727,7 @@ class SetupRadar(WatchlistAlertManagerStore):
             or not 1 <= len(events) <= 100
             or any(type(key) != str or len(key) != 64 for key in events)
             or len(set(events)) != len(events)
-            or op not in ("ack", "pin", "unpin", "snooze")
+            or op not in ("ack", "unread","pin", "unpin", "snooze")
         ):
             raise RadarError("invalid_inbox")
         with get_connection(self.db_path) as db:
@@ -733,7 +739,10 @@ class SetupRadar(WatchlistAlertManagerStore):
                     "SELECT 1 FROM radar_attention WHERE owner=? AND event=?", (owner, key)
                 ).fetchone():
                     raise RadarError("not_found", 404)
-                if op == "ack":
+                if op == "unread":
+                    db.execute("INSERT OR IGNORE INTO radar_unread SELECT owner,event FROM radar_ack WHERE owner=? AND event=?", (owner,key))
+                elif op == "ack":
+                    db.execute("DELETE FROM radar_unread WHERE owner=? AND event=?",(owner,key))
                     db.execute("INSERT OR IGNORE INTO radar_ack VALUES(?,?,?)", (owner, key, at))
                 elif op == "snooze":
                     db.execute(
@@ -769,7 +778,7 @@ class SetupRadar(WatchlistAlertManagerStore):
             db.execute("BEGIN IMMEDIATE")
             if extra:
                 extra(db, owner)
-            for table in TABLES:
+            for table in (*TABLES,"radar_page_row","radar_page"):
                 db.execute(f"DELETE FROM {table} WHERE owner=?", (owner,))
 
     def reconcile(self, owner, aid, t, revised, known_at):
@@ -789,7 +798,7 @@ class SetupRadar(WatchlistAlertManagerStore):
         with get_connection(self.db_path) as db:
             db.execute("BEGIN IMMEDIATE")
             a = activation(db, owner, aid)
-            if a["version"]["spec"]["schema_version"] == "3.0.0":
+            if a["version"]["spec"]["schema_version"] in ("3.0.0","3.1.0"):
                 raise RadarError("revision_branch_required", 409)
             prev = one(
                 db,

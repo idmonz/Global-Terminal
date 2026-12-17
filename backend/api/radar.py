@@ -33,6 +33,7 @@ FIELDS = {
     "observe": {"version", "cooldown", "after", "ttl"},
     "lifecycle": {"id", "generation", "op"},
     "inbox": {"events", "op"},
+    "attentionPage":{"filters","cursor","limit"},
     "scanMode": {"bars", "until", "policy"},
     "scan": {"bars", "until"},
     "ack": {"event"},
@@ -76,6 +77,8 @@ def dispatch(store, owner, body, registered, cancel):
         return orbit_research.dispatch(store, owner, body, cancel)
     if action == "lifecycle":
         return store.lifecycle(owner, body["id"], body["generation"], body["op"])
+    if action == "attentionPage":
+        return store.page(owner, body["cursor"],body["limit"],body["filters"],cancel=cancel)
     if action == "inbox":
         return store.inbox(owner, body["events"], body["op"])
     if action == "scanMode":
@@ -131,8 +134,18 @@ def dispatch(store, owner, body, registered, cancel):
     raise RadarError("invalid_command")
 
 
-def attach(app, path: Path, account_guard, preference_store):
-    store = SetupRadar(path)
+def attach(app, path: Path, account_guard, preference_store, *, qa52=False, ict=False):
+    data=None
+    if qa52:
+        if preference_store is not None or account_guard is not None:
+            raise ValueError("guest_only_qa")
+        if ict:
+            from lib.orbit_ast import ict_dataset
+            data=ict_dataset()
+    elif ict:
+        raise ValueError("qa_only")
+    authorities={"127.0.0.1:8052"} if qa52 else {"127.0.0.1:8000", "testserver"}
+    store = SetupRadar(path,data)
     orbit_research.initialize(store)
     rate = LocalRateLimiter()
     slots = threading.BoundedSemaphore(3)
@@ -150,7 +163,8 @@ def attach(app, path: Path, account_guard, preference_store):
             if (
                 not request.client
                 or request.client.host not in {"127.0.0.1", "testclient"}
-                or request.url.netloc not in {"127.0.0.1:8000", "testserver"}
+                or request.url.netloc not in authorities
+                or (qa52 and (request.headers.getlist("host")!=["127.0.0.1:8052"] or request.headers.getlist("origin")!=["http://127.0.0.1:8052"]))
                 or not _same_origin(request)
                 or request.headers.get("content-type") != "application/json"
                 or request.headers.get("x-radar") != "manual"
@@ -207,7 +221,10 @@ def attach(app, path: Path, account_guard, preference_store):
 
             def execute():
                 try:
-                    return dispatch(store, owner, body, registered, cancelled.is_set)
+                    result=dispatch(store, owner, body, registered, cancelled.is_set)
+                    if ict and body["action"]=="list":
+                        result["qaFixture"]={"symbol":"BTCUSDT","series":store.data["instruments"]["BTCUSDT"]["series"]}
+                    return result
                 finally:
                     slots.release()
 
