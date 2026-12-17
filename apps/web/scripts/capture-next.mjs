@@ -304,6 +304,14 @@ try {
           await snap("Split");
           await click("Derivatives");
           await snap("RightsBlocked");
+          if(process.env.GT_UX05==="yes"){
+            await p.reload();
+            await ready();
+            await p.locator(".plot[data-ready]").nth(1).waitFor();
+            assert.equal(await p.locator(".plot").count(),2);
+            await click("Split · 15m");
+            await p.locator(".plot").nth(1).waitFor({state:"detached"});
+          }
         }
       }
       if (width === 390) {

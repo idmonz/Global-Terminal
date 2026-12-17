@@ -255,6 +255,37 @@ export function priceRows(raw: number[][], end: number, frame: string, native = 
   }
   return out;
 }
+// Descriptive chart studies only. The server trace remains the decision authority.
+export function overlays(rows: number[][], seconds: number) {
+  let ema = 0,
+    prev = 0,
+    count = 0;
+  const ranges: number[] = [],
+    closes: number[] = [];
+  return rows.map(([time, , h, l, c], i) => {
+    if (i && time !== rows[i - 1][0] + seconds) {
+      ema = 0;
+      count = 0;
+      ranges.length = 0;
+      closes.length = 0;
+    }
+    if (count) ranges.push(Math.max(h - l, Math.abs(h - prev), Math.abs(l - prev)));
+    if (ranges.length > 14) ranges.shift();
+    prev = c;
+    closes.push(c);
+    count++;
+    if (closes.length > 20) closes.shift();
+    const sma = count >= 20 ? closes.reduce((a, b) => a + b, 0) / 20 : null;
+    if (count === 20) ema = sma!;
+    if (count > 20) ema += ((c - ema) * 2) / 21;
+    return {
+      time,
+      ema: count >= 20 ? ema / 100 : null,
+      sma: sma === null ? null : sma / 100,
+      atr: ranges.length === 14 ? ranges.reduce((a, b) => a + b, 0) / 1400 : null,
+    };
+  });
+}
 export function bars(a: Instrument, t: number, f: string) {
   return a.series["15m"]
     ? priceRows(a.series["15m"], t, f)

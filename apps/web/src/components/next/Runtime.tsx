@@ -1,6 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import type { UTCTimestamp } from "lightweight-charts";
-import { priceRows, stamp, fmt, type Desk, type Trace } from "./model";
+import { overlays, priceRows, stamp, fmt, type Desk, type Trace } from "./model";
+function studies(rows: number[][]) {
+  return overlays(rows, Math.min(...rows.slice(1).map((row, i) => row[0] - rows[i][0])));
+}
 type Mark = { node: string; t: number; label: string; hash: string };
 type Ledger = {
   result: { ledger: { status: string; bar_time: number; side: string; trace_hash: string }[] };
@@ -52,9 +55,11 @@ export function Chart({
     query = d.r.query,
     scope = JSON.stringify([version, t, revision, experiment]);
   const [marks, update] = useState<{ scope: string; events: Mark[]; error?: string }>(),
+    [average, selectAverage] = useState<"sma" | "ema">("sma"),
     [visible, toggle] = useState(true),
     [linked, sync] = useState(true),
     [page, turn] = useState(0);
+  const primary = useMemo(() => studies(rows), [rows]);
   const modern = d.version?.spec.schema_version === "3.1.0";
   useEffect(() => {
     if (!version || (!modern && !experiment)) return;
@@ -138,10 +143,11 @@ export function Chart({
             lastValueVisible: false,
           });
           avg.setData(
-            data.slice(19).map((v, i) => ({
-              time: v.time,
-              value: data.slice(i, i + 20).reduce((x, y) => x + y.close, 0) / 20,
-            })),
+            (a === rows ? primary : studies(a)).map((v) =>
+              v[average] == null
+                ? { time: v.time as UTCTimestamp }
+                : { time: v.time as UTCTimestamp, value: v[average] },
+            ),
           );
           const pins = new Map<number, string[]>();
           for (const v of visible && marks?.scope === scope ? marks.events : []) {
@@ -247,7 +253,7 @@ export function Chart({
       closed = true;
       release();
     };
-  }, [rows, peer, light, marker, visible, marks, scope, linked, t]);
+  }, [rows, peer, light, marker, visible, marks, scope, linked, t, average, primary]);
   const b = rows[index] || rows.at(-1);
   if (!b || err) return <p role="alert">{err ? "Renderer unavailable" : "No eligible closed bars"}</p>;
   return (
@@ -259,7 +265,11 @@ export function Chart({
             {x} {fmt(b[i + 1] / 100)}
           </span>
         ))}{" "}
-        V {b[5]} <em>SMA20</em>
+        V {b[5]}{" "}
+        <button onClick={() => selectAverage(average === "sma" ? "ema" : "sma")}>
+          {average.toUpperCase()}20
+        </button>
+        <small>ATR14 · {fmt(primary[index < 0 ? rows.length - 1 : index]?.atr)}</small>
         {peer.length > 0 && (
           <button aria-pressed={linked} onClick={() => sync(!linked)}>
             Sync

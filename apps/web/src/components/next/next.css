@@ -1,5 +1,7 @@
 .nx .flow {
   display: flex;
+  flex: none;
+  width: max-content;
   align-items: center;
   gap: 18px;
   position: relative;
@@ -39,7 +41,8 @@
 }
 .nx .flow .vertex {
   position: relative;
-  width: 14em;
+  flex: none;
+  width: 13em;
   text-align: left;
   display: grid;
   gap: 4px;
@@ -77,6 +80,8 @@
   border-left-color: var(--up);
 }
 .nx .studio .tree.graph {
+  align-items: flex-start;
+  min-height: 340px;
   margin: 0;
   max-height: 68dvh;
   width: 100%;

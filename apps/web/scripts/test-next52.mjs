@@ -1,8 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { priceRows, selection, pick, stamp } from "../src/components/next/model.ts";
+import { overlays, priceRows, selection, pick, stamp } from "../src/components/next/model.ts";
 import { readFileSync } from "node:fs";
 const data = JSON.parse(readFileSync(new URL("../../../static/orbit-v1.json", import.meta.url)));
+test("SMA seeded EMA and prior-close range reset across a missing slot", () => {
+  const bars = Array.from({ length: 21 }, (_, i) => [i * 900, 0, (i + 2) * 100, i * 100, (i + 1) * 100]);
+  const series = overlays([...bars, [22 * 900, 0, 900, 400, 500]], 900);
+  assert.equal(series[18].ema, null);
+  assert.equal(series[19].ema, 10.5);
+  assert.equal(series[20].ema, 11.5);
+  assert.equal(series[20].atr, 2);
+  assert.equal(series[21].ema, null);
+  assert.equal(series[21].atr, null);
+});
 const rows = data.instruments.BTCUSDT.series["15m"];
 test("3.1 witness chart excludes future bars and incomplete higher frames", () => {
   const t = rows[15][0];

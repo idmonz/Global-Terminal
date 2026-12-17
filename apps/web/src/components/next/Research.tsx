@@ -56,10 +56,13 @@ function Versions({ d }: { d: Desk }) {
   );
 }
 function Series({ curve, orders = [] }: { curve: Curve[]; d: Desk; orders?: Fill[] }) {
+  const [includeBenchmark, toggleBenchmark] = useState(true);
   const [row, choose] = useState(-1),
     current = curve[row] || curve.at(-1);
   if (!current) return <p>—</p>;
-  const values = curve.flatMap((v) => [v.nav, v.benchmark ?? v.nav]).filter((v) => v != null),
+  const values = curve
+      .flatMap((v) => [v.nav, (includeBenchmark ? v.benchmark : null) ?? v.nav])
+      .filter((v) => v != null),
     min = Math.min(...values),
     max = Math.max(...values),
     dd = Math.max(0.01, ...curve.map((v) => v.drawdown));
@@ -80,7 +83,11 @@ function Series({ curve, orders = [] }: { curve: Curve[]; d: Desk; orders?: Fill
     <div className="line">
       <div className="row wrap">
         <em>NAV {fmt(current.nav)}</em>
-        {current.benchmark != null && <b>Benchmark {fmt(current.benchmark)}</b>}
+        {current.benchmark != null && (
+          <button aria-pressed={includeBenchmark} onClick={() => toggleBenchmark(!includeBenchmark)}>
+            Benchmark {fmt(current.benchmark)}
+          </button>
+        )}
         <span className="neg">DD {fmt(current.drawdown)}%</span>
         <small className="push">{stamp(current.time)} UTC</small>
       </div>
@@ -104,7 +111,7 @@ function Series({ curve, orders = [] }: { curve: Curve[]; d: Desk; orders?: Fill
           <path key={v} d={"M0 " + v + "h1000"} stroke="var(--edge)" />
         ))}
         <path d={line("nav")} stroke="var(--mint)" fill="none" strokeWidth={2} />
-        <path d={line("benchmark")} stroke="#ad91ee" fill="none" />
+        {includeBenchmark && <path d={line("benchmark")} stroke="#ad91ee" fill="none" />}
         <path d={line("drawdown")} stroke="var(--down)" strokeWidth={1.7} fill="none" />
         {orders.map((v) => {
           const i = curve.findIndex((c) => c.time === v.bar_time);
@@ -767,7 +774,7 @@ export function Portfolio({ d }: { d: Desk }) {
 }
 function Positions({ d, book, select }: { d: Desk; book?: Book; select: (v: string | null) => void }) {
   const [name, rename] = useState(book?.name || "Research"),
-    [csv, input] = useState(book?.csv || "symbol,quantity,cost,acquired\\n".replace("\\n", "\n"));
+    [csv, input] = useState(book?.csv || "symbol,quantity,cost,acquired\n");
   const [preview, check] = useState<{ book: Book; hash: string }>();
   const ref = { key: book?.key || null, expected: book?.n || 0 },
     id = book?.key;
@@ -783,7 +790,9 @@ function Positions({ d, book, select }: { d: Desk; book?: Book; select: (v: stri
   }
   const { l, r, p, go } = d,
     act = r.act,
-    [x, set] = useState<Exposure & { t: number }>();
+    [response, set] = useState<Exposure & { t: number }>();
+  const x =
+    response?.t === p.t && response.portfolio === id && response.n === book?.n ? response : undefined;
   useEffect(() => {
     let ok = true;
     const timer = setTimeout(async () => {
