@@ -25,6 +25,7 @@ from .orbit_data import (
     visible,
 )
 from .orbit_revision import _tail, _verified
+from .orbit_ict import BOUNDS,KINDS,PARAMS,ict_example as ict_example,ict_exit as ict_exit,ict_dataset as ict_dataset
 from .orbit_structure import PIVOTS, pivot_history
 
 INDICATORS = legacy.INDICATORS
@@ -42,6 +43,11 @@ CAPABILITIES = {
     "limits": {"nodes": 64, "depth": 8, "bars": 96, "period": 20},
 }
 VERSION = "3.0.0"
+VERSION31="3.1.0"
+ENGINE31="orbit/ast-v3.1-witness.1"
+CAPABILITIES31=dict(CAPABILITIES, types=[*CAPABILITIES["types"],"structure"],limits=dict(CAPABILITIES["limits"],period=200,history=60000),
+  structure=list(KINDS),defaults=PARAMS,bounds={k:list(v) for k,v in BOUNDS.items()},schema_version=VERSION31,
+  policies={"clock":"UTC 24x7","displacement":"SMA of prior true ranges, integer bps","retest":"15m against latest active 1h FVG","cooldown":"source bars between CHOCH","min_gap":"pivot center to break"})
 
 
 def _integer(v, lo, hi):
@@ -52,7 +58,7 @@ def _matches(pattern, v):
     return type(v) is str and re.fullmatch(pattern, v)
 
 
-def _validate(root, cadence):
+def _validate(root, cadence, modern=False):
     seen = set()
 
     def visit(node, depth, path, scalar=False):
@@ -63,6 +69,14 @@ def _validate(root, cadence):
         if not _matches(r"[a-z][a-z0-9_-]{0,31}", name) or name in seen:
             raise ValueError(path + ".id")
         seen.add(name)
+        if modern and kind=="structure" and not scalar:
+            if (set(node)!={"id","type","tf","kind","direction",*PARAMS}
+                or node["kind"] not in KINDS or node["direction"] not in ("UP","DOWN")
+                or node["tf"] not in CAPABILITIES["frames"] or DURATIONS[node["tf"]]<DURATIONS[cadence]
+                or (node["kind"] in ("RETEST","INVALIDATED") and node["tf"]!="15m")
+                or any(not _integer(node[k],*bounds) for k,bounds in BOUNDS.items())):
+                raise ValueError(path+".structure")
+            return None
         if kind not in (SCALARS if scalar else LOGIC):
             raise ValueError(path + ".type")
         fields = {"id", "type"}
@@ -84,7 +98,7 @@ def _validate(root, cadence):
             elif (
                 set(node) != fields | {"indicator", "period"}
                 or node["indicator"] not in CAPABILITIES["indicators"]
-                or not _integer(node["period"], 2, 20)
+                or not _integer(node["period"], 2, 200 if modern and node["indicator"] not in PIVOTS else 20)
             ):
                 raise ValueError(path + ".indicator")
             return tf
@@ -112,7 +126,7 @@ def _validate(root, cadence):
 
 
 def checked(spec):
-    if type(spec) != dict or spec.get("schema_version") != VERSION:
+    if type(spec) != dict or spec.get("schema_version") not in (VERSION,VERSION31):
         return legacy.checked(spec)
     if (
         set(spec)
@@ -126,7 +140,7 @@ def checked(spec):
         or spec["requires"] != REQUIRES
     ):
         raise ValueError("invalid_strategy")
-    _validate(spec["root"], spec["cadence"])
+    _validate(spec["root"], spec["cadence"],spec["schema_version"]==VERSION31)
     return {"spec": json.loads(canonical(spec)), "hash": digest(spec)}
 
 
@@ -210,11 +224,13 @@ def example():
 
 def evaluator(spec, data):
     return (
-        TreeEvaluator(spec, data) if spec.get("schema_version") == VERSION else legacy.evaluator(spec, data)
+        TreeEvaluator(spec, data) if spec.get("schema_version") in (VERSION,VERSION31) else legacy.evaluator(spec, data)
     )
 
 
 def engine_id(spec):
+    if spec.get("schema_version")==VERSION31:
+        return ENGINE31
     return ENGINE if spec.get("schema_version") == VERSION else legacy.engine_id(spec)
 
 
@@ -223,12 +239,12 @@ def _stamp(t):
     return iso(t)
 
 
-def _frames(data, symbol, limit):
+def _frames(data, symbol, limit,budget=1440):
     asset = data["instruments"][symbol]
     if any(asset[k] != REQUIRES[k] for k in ("native", "venue", "product", "tick")):
         raise ValueError("incompatible_dataset")
     rows = unpack(data, symbol, "15m")
-    if not rows or len(rows) > 1440 or limit - rows[0].close_time >= 1440 * 900:
+    if not rows or len(rows) > budget or limit - rows[0].close_time >= budget * 900:
         raise ValueError("invalid_history")
     delays = data.get("availability", {}).get(symbol, {})
     if delays:
@@ -267,7 +283,11 @@ class TreeEvaluator:
         self.symbol = self.spec["symbol"]
         self.limit = epoch(data["clock"])
         self.cadence = DURATIONS[self.spec["cadence"]]
-        self.bars = _frames(data, self.symbol, self.limit)
+        self.modern=spec["schema_version"]==VERSION31
+        self.bars = _frames(data, self.symbol, self.limit,60000 if self.modern else 1440)
+        self.structures={}
+        self.revision=data["provenance"]["revision"]
+        self.semantic=digest({"rules":{k:v for k,v in spec.items() if k not in ("version","dataset","strategy_id","title")},"engine":engine_id(spec)})
         native_start = min(self.bars["15m"])
         self.start = ((native_start - 1) // self.cadence + 1) * self.cadence
         self.history = {}
@@ -278,6 +298,9 @@ class TreeEvaluator:
 
     def _compile(self, node, start, prior, branch):
         kind = node["type"]
+        if kind=="structure":
+            from .orbit_structure import structure_index
+            structure_index(self.structures,self.bars,node)
         if kind == "indicator_ref":
             tf, indicator, n = node["tf"], node["indicator"], node["period"]
             key = (tf, indicator, n)
@@ -298,6 +321,9 @@ class TreeEvaluator:
             self.compiled.append(node)
 
     def _reset(self):
+        if self.modern:
+            from .orbit_witness import Witnesses
+            self.witness=Witnesses(self)
         self.windows = {}
         self.antecedents = {}
         self.seen_crosses = {}
@@ -370,6 +396,8 @@ class TreeEvaluator:
     def _pulse(self, key, child, current, t):
         if current == "UNKNOWN":
             return current
+        if child["type"]=="structure" and child["kind"]!="BIAS":
+            return current
         if child["type"] in ("edge", "sequence"):
             return current
         if child["type"] == "cross":
@@ -423,8 +451,14 @@ class TreeEvaluator:
         missing = False
         for node in self.compiled:
             key, kind = node["id"], node["type"]
-            ids = [x["id"] for x in node["children"]]
-            if kind in ("compare", "cross"):
+            ids = [x["id"] for x in node.get("children",[])]
+            if kind=="structure":
+                from .orbit_structure import structure_leaf
+                leaf=structure_leaf(self,node,t)
+                trace.append(leaf)
+                dependencies[key]=[leaf]
+                state=leaf["state"]
+            elif kind in ("compare", "cross"):
                 leaf = self._predicate(node, t)
                 trace.append(leaf)
                 dependencies[key] = [leaf]
@@ -472,13 +506,15 @@ class TreeEvaluator:
                         event_id = digest([self.version, event])
                         events.append(event_id)
                         event_sources.append(dict(event, id=event_id))
+            if self.modern:
+                self.witness.record(node,state,t,dependencies[key])
             states[key] = state
             nodes.append({"id": key, "type": kind, "children": ids, "state": state, "at": _stamp(t)})
             missing = missing or state == "UNKNOWN"
         logic = states[self.spec["root"]["id"]]
         self.previous = states
         self.next_time = t + self.cadence
-        return {
+        result = {
             "time": _stamp(t),
             "expires": _stamp(self.next_time),
             "hash": self.version,
@@ -493,6 +529,10 @@ class TreeEvaluator:
             "state": "UNKNOWN" if missing else logic,
         }
 
+        if self.modern:
+            self.witness.attach(result,t)
+        return result
+
     def step(self, t):
         if type(t) != int or t % self.cadence or not self.start <= t <= self.limit:
             raise ValueError("invalid_close")
@@ -503,4 +543,7 @@ class TreeEvaluator:
         return self._advance(t)
 
     def replay(self, cutoff):
+        if self.modern and (type(cutoff)!=int or cutoff>self.limit or
+           cutoff<self.start or cutoff-self.start>=2048*self.cadence):
+            raise ValueError("use_bounded_partitions")
         return [self.step(t) for t in range(self.start, min(cutoff, self.limit) + 1, self.cadence)]
