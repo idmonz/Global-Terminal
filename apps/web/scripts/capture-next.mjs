@@ -8,9 +8,9 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import assert from "node:assert/strict";
 const root = fileURLToPath(new URL("../../../", import.meta.url));
-const out = path.join(root, "review_workspace/next51/after");
+const out = path.join(root, process.env.GT_UX05==="yes"?"review_workspace/next52/after":"review_workspace/next51/after");
 fs.mkdirSync(out, { recursive: true });
-const url = "http://127.0.0.1:3475/orbit?mode=fixture",
+const url = process.env.GT_UX05==="yes"?"http://127.0.0.1:3483/orbit?mode=fixture":"http://127.0.0.1:3475/orbit?mode=fixture",
   api = "http://127.0.0.1:8000/api/account/radar";
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "gt-c3-qa-"));
 let proc;

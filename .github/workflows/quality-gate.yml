@@ -74,12 +74,14 @@ jobs:
           package-manager-cache: false
       - name: Install locked web dependencies
         run: npm ci
-      - name: Validate fixtures and runtime UI
+      - name: Validate fixtures, runtime UI and ORBIT NEXT contracts
         run: npm test
       - name: Lint commercial web surface
         run: npm run lint
       - name: Build production web surface
         run: npm run build
+      - name: Typecheck all research workstations
+        run: npx --no-install tsc --noEmit
       - name: Audit high-severity dependency risk
         run: npm audit --audit-level=high
 

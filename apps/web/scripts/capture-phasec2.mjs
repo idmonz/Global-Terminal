@@ -12,7 +12,7 @@ const home = base + "/?mode=fixture&workspace=personal",
   world = home + "&view=war-room-map";
 const out =
   process.env.GT_C3_CAPTURE === "yes"
-    ? fileURLToPath(new URL(process.env.GT_NEXT_REGRESSION === "yes" ? "../../../review_workspace/next51/regression/" : "../../../review_workspace/c3/new/", import.meta.url))
+    ? fileURLToPath(new URL(process.env.GT_UX05==="yes"?"../../../review_workspace/next52/regression/":process.env.GT_NEXT_REGRESSION === "yes" ? "../../../review_workspace/next51/regression/" : "../../../review_workspace/c3/new/", import.meta.url))
     : fileURLToPath(new URL("../../../review_workspace/phasec2_visual/", import.meta.url));
 await mkdir(out, { recursive: true });
 const browser = await chromium.launch({ channel: "chrome", args: ["--enable-precise-memory-info"] });
