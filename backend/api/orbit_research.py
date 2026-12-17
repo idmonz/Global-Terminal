@@ -32,9 +32,20 @@ FIELDS = {
     "explain": {"context"},
     "tool": {"tool", "args"},
     "resolve": {"ref"},
+    "saveDraft": {"key", "expected", "base", "spec"},
+    "discardDraft": {"key", "expected"},
+    "previewBook": {"name", "csv"},
+    "saveBook": {"name", "csv", "confirm", "key", "expected"},
+    "deleteBook": {"key", "expected"},
+    "valueBook": {"key", "t"},
+    "overlay": {"version", "revision", "t"},
+    "branch": {"version", "parent", "edits", "known_at"},
 }
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS orbit_personal(
+ owner TEXT NOT NULL,kind TEXT NOT NULL,key TEXT NOT NULL,n INTEGER NOT NULL,body BLOB NOT NULL,
+ PRIMARY KEY(owner,kind,key));
 CREATE TABLE IF NOT EXISTS orbit_profile(
  owner TEXT PRIMARY KEY,body BLOB NOT NULL,updated TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS orbit_note(
@@ -63,14 +74,15 @@ def initialize(store):
 def guard_erase(db, owner):
     if db.execute(
         "SELECT EXISTS(SELECT 1 FROM orbit_note WHERE owner=?) OR "
-        "EXISTS(SELECT 1 FROM orbit_record WHERE owner=?)",
-        (owner, owner),
+        "EXISTS(SELECT 1 FROM orbit_record WHERE owner=?) OR "
+        "EXISTS(SELECT 1 FROM orbit_personal WHERE owner=? AND kind='draft')",
+        (owner, owner, owner),
     ).fetchone()[0]:
         raise RadarError("linked_records", 409)
 
 
 def erase(db, owner):
-    for table in ("orbit_profile", "orbit_note", "orbit_record"):
+    for table in ("orbit_profile", "orbit_note", "orbit_record", "orbit_personal"):
         db.execute(f"DELETE FROM {table} WHERE owner=?", (owner,))
 
 
@@ -174,7 +186,10 @@ class Session:
         for item in reversed(chain):
             self.check()
             data = revise(
-                data, item["symbol"], [{"time": item["t"], "close": item["close"]}], item["known_at"]
+                data,
+                item["symbol"],
+                item.get("edits", [{"time": item["t"], "close": item["close"]}]),
+                item["known_at"],
             )
             if data["provenance"]["dataset_hash"] != item["dataset"]:
                 raise RadarError("revision_unavailable", 409)
@@ -236,10 +251,20 @@ class Session:
         ]
 
     def research(self):
-        from lib.orbit_ast import CAPABILITIES
+        from backend.api.orbit_personal import entries
+        from lib.orbit_ast import CAPABILITIES, CAPABILITIES31, ict_example, ict_exit
 
         result = dict(
-            **self.profile(), capabilities=CAPABILITIES, notes=self.notes(), experiments=[], revisions=[]
+            **self.profile(),
+            capabilities=CAPABILITIES,
+            notes=self.notes(),
+            experiments=[],
+            revisions=[],
+            capabilities31=CAPABILITIES31,
+            ict=ict_example(),
+            exit31=ict_exit(),
+            drafts=entries(self, "draft"),
+            portfolios=entries(self, "book"),
         )
         for row in self.db.execute(
             "SELECT kind,summary FROM orbit_record WHERE owner=? ORDER BY rowid DESC", (self.owner,)
@@ -330,19 +355,25 @@ class Session:
         return body
 
     def revision(self, version, parent, t, close):
-        from lib.orbit_revision import compare, revise
-
-        spec = self.spec(version)
         self.timestamp(t)
         if type(close) != int or not 1 <= close < 10**10:
             raise RadarError("invalid_ticks")
+        known = self.store.end if parent is None else self.record(parent, "revision", True)["known_at"]
+        return self.branch(version, parent, [{"time": t, "close": close}], known + 1)
+
+    def branch(self, version, parent, edits, known_at):
+        from lib.orbit_revision import compare, revise
+
+        spec = self.spec(version)
         depth = 1 if parent is None else self.record(parent, "revision", True)["depth"] + 1
         if depth > 8:
             raise RadarError("revision_depth", 409)
         data = self.snapshot(version, parent)
         # Simulated knowledge clock is strictly later than every original close.
-        known_at = self.store.end + depth
-        branch = revise(data, spec["symbol"], [{"time": t, "close": close}], known_at)
+        try:
+            branch = revise(data, spec["symbol"], edits, known_at)
+        except ValueError as exc:
+            raise RadarError("invalid_branch") from exc
         self.check()
         diff = compare(spec, data, branch, self.store.end)
         self.check()
@@ -350,8 +381,9 @@ class Session:
             "version": version,
             "parent": parent,
             "symbol": spec["symbol"],
-            "t": t,
-            "close": close,
+            "t": edits[0]["time"],
+            "close": edits[0]["close"],
+            "edits": edits,
             "known_at": known_at,
             "depth": depth,
             "dataset": branch["provenance"]["dataset_hash"],
@@ -410,6 +442,20 @@ class Session:
         }
 
     def command(self, action, params):
+        if action in (
+            "saveDraft",
+            "discardDraft",
+            "previewBook",
+            "saveBook",
+            "deleteBook",
+            "valueBook",
+            "overlay",
+        ):
+            from backend.api.orbit_personal import personal
+
+            return personal(self, action, params)
+        if action == "branch":
+            return self.branch(**params)
         if action == "profile":
             profile = params["profile"]
             if profile is None:
@@ -467,7 +513,18 @@ def dispatch(store, owner, body, cancel):
 
     check()
     with get_connection(store.db_path) as db:
-        if action in {"profile", "remember", "forget", "revise", "simulate"}:
+        if action in {
+            "profile",
+            "remember",
+            "forget",
+            "revise",
+            "simulate",
+            "saveDraft",
+            "discardDraft",
+            "saveBook",
+            "deleteBook",
+            "branch",
+        }:
             db.execute("BEGIN IMMEDIATE")
         else:
             db.execute("PRAGMA query_only=ON")
