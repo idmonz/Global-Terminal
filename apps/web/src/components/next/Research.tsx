@@ -13,7 +13,10 @@ import {
   type Metrics,
   type Experiment,
   type Note,
+  type Spec,
+  type Book,
 } from "./model";
+import { LinkedChart } from "./Runtime";
 import { Orb } from "./Home";
 type Curve = { time: number; nav: number; drawdown: number; benchmark?: number };
 type Fill = {
@@ -77,7 +80,7 @@ function Series({ curve, orders = [] }: { curve: Curve[]; d: Desk; orders?: Fill
     <div className="line">
       <div className="row wrap">
         <em>NAV {fmt(current.nav)}</em>
-        {current.benchmark != null && <b>BTC {fmt(current.benchmark)}</b>}
+        {current.benchmark != null && <b>Benchmark {fmt(current.benchmark)}</b>}
         <span className="neg">DD {fmt(current.drawdown)}%</span>
         <small className="push">{stamp(current.time)} UTC</small>
       </div>
@@ -139,6 +142,25 @@ function ExperimentLab({ d }: { d: Desk }) {
     act = r.act,
     records = s.research.experiments,
     prior = records.find((v) => v.key === p.experiment);
+  const modern = version?.spec.schema_version === "3.1.0",
+    ict = s.research.exit31;
+  const initial = prior?.settings as unknown as
+    | {
+        exit_spec: Spec | null;
+        risk: { hold: boolean; invalidate: boolean; stop_bps: number; take_bps: number };
+      }
+    | undefined;
+  const [exit, chooseExit] = useState<Spec | null>(
+    initial
+      ? initial.exit_spec
+      : modern && version?.spec.cadence === "15m"
+        ? { ...ict, symbol: p.symbol }
+        : null,
+  );
+  const [risk, policy] = useState(
+    initial?.risk || { hold: !exit, invalidate: false, stop_bps: 0, take_bps: 0 },
+  );
+  const [tab, show] = useState(prior ? "Results" : "Settings");
   const [run, set] = useState<Run>(),
     [other, compare] = useState(""),
     [cfg, edit] = useState<Record<string, number>>(
@@ -182,7 +204,7 @@ function ExperimentLab({ d }: { d: Desk }) {
       version: p.version,
       revision: p.revision,
       until: p.t,
-      settings: cfg,
+      settings: modern ? { ...cfg, risk, exit_spec: exit } : cfg,
     })) as Run | undefined;
     if (v) {
       set(v);
@@ -192,7 +214,14 @@ function ExperimentLab({ d }: { d: Desk }) {
   const result = run?.result,
     compareWith = records.find((v) => v.key === other);
   return (
-    <main className="split lab">
+    <main className="split lab" data-panel={tab}>
+      <div className="labtabs row">
+        {["Settings", "Results", "Trades", "Compare"].map((x, i) => (
+          <button key={x} aria-pressed={tab === x} onClick={() => show(x)}>
+            {l(x, ["설정", "결과", "체결", "비교"][i])}
+          </button>
+        ))}
+      </div>
       <aside className="dot pad stack">
         <em>
           <FlaskConical /> Experiment Lab
@@ -241,6 +270,69 @@ function ExperimentLab({ d }: { d: Desk }) {
                 }}
               />
             </label>
+            {modern && (
+              <>
+                <em>Execution 2.0 · CLOSE_TRIGGER</em>
+                <label>
+                  {l("Exit strategy", "청산 조건")}
+                  <select
+                    aria-label="Exit strategy"
+                    value={exit ? JSON.stringify(exit) : ""}
+                    onChange={(e) => chooseExit(e.target.value ? JSON.parse(e.target.value) : null)}
+                  >
+                    <option value="">Risk only</option>
+                    {version.spec.cadence === "15m" && (
+                      <option value={JSON.stringify({ ...ict, symbol: p.symbol })}>
+                        ICT · {ict.title}
+                      </option>
+                    )}
+                    {s.library
+                      .filter(
+                        (x) =>
+                          x.spec.symbol === p.symbol &&
+                          x.spec.schema_version === "3.1.0" &&
+                          x.spec.cadence === version.spec.cadence,
+                      )
+                      .map((x) => (
+                        <option key={x.hash} value={JSON.stringify(x.spec)}>
+                          {x.spec.title} v{x.spec.version}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                {exit && (
+                  <details>
+                    <summary>Exit AST</summary>
+                    <pre>{JSON.stringify(exit.root, null, 2)}</pre>
+                  </details>
+                )}
+                {(["hold", "invalidate"] as const).map((k) => (
+                  <button
+                    key={k}
+                    aria-pressed={risk[k]}
+                    onClick={() => policy({ ...risk, [k]: !risk[k] })}
+                  >
+                    {k === "hold" ? "Fixed hold" : "Exit on entry FALSE"} · {risk[k] ? "ON" : "OFF"}
+                  </button>
+                ))}
+                {(["stop_bps", "take_bps"] as const).map((k) => (
+                  <label key={k}>
+                    {k} · 0 off
+                    <input
+                      type="number"
+                      value={risk[k]}
+                      onChange={(e) => policy({ ...risk, [k]: +e.target.value })}
+                    />
+                  </label>
+                ))}
+                <small>Exit first · no re-entry · no intrabar fills</small>
+                {p.t < d.end && (
+                  <button onClick={() => go("Lab", { t: d.end, experiment: null })}>
+                    Extend to SIM end ↗
+                  </button>
+                )}
+              </>
+            )}
             <button className="cta" disabled={!!r.pending} onClick={simulate}>
               {l("Run experiment", "실험 실행")}
             </button>
@@ -274,127 +366,148 @@ function ExperimentLab({ d }: { d: Desk }) {
               <button onClick={() => go("Copilot")}>Copilot</button>
               <button onClick={() => save("experiment", run)}>JSON</button>
             </div>
-            <Series curve={result.curve} orders={result.ledger} d={d} />
-            <label>
-              {l("Compare run", "실험 비교")}
-              <select value={other} onChange={(e) => compare(e.target.value)}>
-                <option value="">—</option>
-                {records
-                  .filter((v) => v.key !== run.key)
-                  .map((v) => (
-                    <option key={v.key} value={v.key}>
-                      {v.symbol} · v{s.library.find((x) => x.hash === v.version)?.spec.version} ·{" "}
-                      {v.key.slice(0, 8)} · {stamp(v.until)}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <div className="scroll">
-              <table>
-                <thead>
-                  <tr>
-                    {[
-                      "USDT",
-                      "NAV",
-                      "Return %",
-                      "DD %",
-                      "Fees",
-                      "Exposure %",
-                      "True",
-                      "Signals",
-                      "Orders",
-                      "Fills",
-                      "Trades",
-                      "Blocked",
-                    ].map((x) => (
-                      <th key={x}>{x}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {[result.metrics, result.split.is, result.split.oos, compareWith?.metrics].map(
-                    (m, i) =>
-                      m && (
-                        <tr key={i}>
-                          <td>{["All", "IS", "OOS", "Reference"][i]}</td>
-                          {[
-                            "nav",
-                            "return_pct",
-                            "drawdown",
-                            "fees",
-                            "exposure_pct",
-                            "conditions",
-                            "signals",
-                            "orders",
-                            "fills",
-                            "trades",
-                            "blocked",
-                          ].map((k, j) => (
-                            <td key={k}>{fmt(m[k], j < 5 ? 2 : 0)}</td>
-                          ))}
-                        </tr>
-                      ),
-                  )}
-                </tbody>
-              </table>
+            <div className="labresults">
+              <Series curve={result.curve} orders={result.ledger} d={d} />
+              {modern && (
+                <>
+                  <p>
+                    Benchmark {fmt(result.metrics.benchmark_nav)} USDT · PF{" "}
+                    {fmt(result.metrics.profit_factor)} · Win % {fmt(result.metrics.win_rate_pct)}{" "}
+                    {result.metrics.low_sample ? "· <10 closed trades" : ""}
+                  </p>
+                  <details>
+                    <summary>Market · 15m / Fills</summary>
+                    <LinkedChart d={d} />
+                  </details>
+                </>
+              )}
             </div>
-            <details>
-              <summary>{l("Run inputs and provenance", "실험 입력 및 출처")}</summary>
-              <pre>{JSON.stringify([records.find((v) => v.key === run.key), compareWith], null, 2)}</pre>
-            </details>
-            <h2>{l("Simulated ledger", "가상 체결 원장")}</h2>
-            {!result.ledger.length ? (
-              <p>{l("No simulated orders", "가상 주문 없음")}</p>
-            ) : (
+            <div className="labcompare">
+              <label>
+                {l("Compare run", "실험 비교")}
+                <select value={other} onChange={(e) => compare(e.target.value)}>
+                  <option value="">—</option>
+                  {records
+                    .filter((v) => v.key !== run.key)
+                    .map((v) => (
+                      <option key={v.key} value={v.key}>
+                        {v.symbol} · v{s.library.find((x) => x.hash === v.version)?.spec.version} ·{" "}
+                        {v.key.slice(0, 8)} · {stamp(v.until)}
+                      </option>
+                    ))}
+                </select>
+              </label>
               <div className="scroll">
                 <table>
                   <thead>
                     <tr>
                       {[
-                        "Decision UTC",
-                        "Next open",
-                        "Side",
-                        "Status",
-                        "Price",
-                        "Qty",
-                        "Fee",
-                        "Slip",
-                        "Cash",
-                        "Realized",
+                        "USDT",
+                        "NAV",
+                        "Return %",
+                        "DD %",
+                        "Fees",
+                        "Exposure %",
+                        "True",
+                        "Signals",
+                        "Orders",
+                        "Fills",
+                        "Trades",
+                        "Blocked",
                       ].map((x) => (
                         <th key={x}>{x}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
-                    {result.ledger.map((v) => (
-                      <tr key={v.time}>
-                        <td>
-                          <button
-                            onClick={() =>
-                              go("Markets", { t: v.time, tf: version?.spec.cadence || "15m" })
-                            }
-                          >
-                            {stamp(v.time)} ↗
-                          </button>
-                        </td>
-                        <td>{stamp(v.open_time)}</td>
-                        <td>{v.side}</td>
-                        <td>
-                          {v.status} · {v.reason}
-                        </td>
-                        <td>{fmt(v.price)}</td>
-                        <td>{fmt(v.quantity, 6)}</td>
-                        <td>{fmt(v.fee, 6)}</td>
-                        <td>{fmt(v.slippage, 6)}</td>
-                        <td>{fmt(v.cash)}</td>
-                        <td>{fmt(v.realized)}</td>
-                      </tr>
-                    ))}
+                    {[result.metrics, result.split.is, result.split.oos, compareWith?.metrics].map(
+                      (m, i) =>
+                        m && (
+                          <tr key={i}>
+                            <td>{["All", "IS", "OOS", "Reference"][i]}</td>
+                            {[
+                              "nav",
+                              "return_pct",
+                              "drawdown",
+                              "fees",
+                              "exposure_pct",
+                              "conditions",
+                              "signals",
+                              "orders",
+                              "fills",
+                              "trades",
+                              "blocked",
+                            ].map((k, j) => (
+                              <td key={k}>{fmt(m[k], j < 5 ? 2 : 0)}</td>
+                            ))}
+                          </tr>
+                        ),
+                    )}
                   </tbody>
                 </table>
               </div>
-            )}
+              <details>
+                <summary>{l("Run inputs and provenance", "실험 입력 및 출처")}</summary>
+                <pre>
+                  {JSON.stringify([records.find((v) => v.key === run.key), compareWith], null, 2)}
+                </pre>
+              </details>
+            </div>
+            <div className="labtrades">
+              <h2>{l("Simulated ledger", "가상 체결 원장")}</h2>
+              {!result.ledger.length ? (
+                <p>{l("No simulated orders", "가상 주문 없음")}</p>
+              ) : (
+                <div className="scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        {[
+                          "Decision UTC",
+                          "Next open",
+                          "Side",
+                          "Status",
+                          "Price",
+                          "Qty",
+                          "Fee",
+                          "Slip",
+                          "Cash",
+                          "Realized",
+                        ].map((x) => (
+                          <th key={x}>{x}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {result.ledger.map((v) => (
+                        <tr key={v.time}>
+                          <td>
+                            <button
+                              onClick={() =>
+                                go("Markets", { t: v.time, tf: version?.spec.cadence || "15m" })
+                              }
+                            >
+                              {stamp(v.time)} ↗
+                            </button>
+                          </td>
+                          <td>{stamp(v.open_time)}</td>
+                          <td>{v.side}</td>
+                          <td>
+                            {v.status} · {v.reason}
+                          </td>
+                          <td>{fmt(v.price)}</td>
+                          <td>{fmt(v.quantity, 6)}</td>
+                          <td>{fmt(v.fee, 6)}</td>
+                          <td>{fmt(v.slippage, 6)}</td>
+                          <td>{fmt(v.cash)}</td>
+                          <td>{fmt(v.realized)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
           </>
         ) : (
           <p>
@@ -526,6 +639,7 @@ export function Copilot({ d }: { d: Desk }) {
 function Explain({ d }: { d: Desk }) {
   const { s, l, ko, p, r, go, version } = d,
     [answer, set] = useState<Summary>(),
+    [book, scope] = useState(""),
     [source, show] = useState<unknown>(),
     [key, choose] = useState("");
   const prior = s.library.filter(
@@ -540,12 +654,34 @@ function Explain({ d }: { d: Desk }) {
         <Orb />
         <h2>{l("Evidence summary · no model", "근거 요약 · 모델 미연결")}</h2>
         <p>BLOCKED_MODEL_ACCESS · {l("Read only", "읽기 전용")}</p>
+        {version?.spec.schema_version === "3.1.0" && (
+          <select
+            aria-label="Portfolio context"
+            value={book}
+            onChange={(e) => {
+              scope(e.target.value);
+              set(undefined);
+              show(undefined);
+            }}
+          >
+            <option value="">No holdings</option>
+            {s.research.portfolios.map((b) => (
+              <option key={b.key} value={b.key}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        )}
         {version && (
           <button
             className="cta"
             onClick={async () => {
               show(undefined);
-              set((await r.act("explain", { context: selection(p) })) as Summary | undefined);
+              set(
+                (await r.act("explain", {
+                  context: { ...selection(p), ...(book ? { portfolio: book } : {}) },
+                })) as Summary | undefined,
+              );
             }}
           >
             {l("Explain selection", "선택 근거 설명")}
@@ -606,6 +742,10 @@ function Explain({ d }: { d: Desk }) {
 }
 type Exposure = {
   nav: number;
+  pnl?: number;
+  covariance?: number[][];
+  portfolio?: string;
+  n?: number;
   coverage: string;
   drawdown: number;
   curve: Curve[];
@@ -621,24 +761,60 @@ type Exposure = {
   source: string;
 };
 export function Portfolio({ d }: { d: Desk }) {
+  const [key, select] = useState<string | null>(d.s.research.portfolios?.[0]?.key ?? null);
+  const book = d.s.research.portfolios?.find((v) => v.key === key);
+  return <Positions key={key || "demo"} d={d} book={book} select={select} />;
+}
+function Positions({ d, book, select }: { d: Desk; book?: Book; select: (v: string | null) => void }) {
+  const [name, rename] = useState(book?.name || "Research"),
+    [csv, input] = useState(book?.csv || "symbol,quantity,cost,acquired\\n".replace("\\n", "\n"));
+  const [preview, check] = useState<{ book: Book; hash: string }>();
+  const ref = { key: book?.key || null, expected: book?.n || 0 },
+    id = book?.key;
+  async function submit() {
+    if (!preview) return;
+    const result = (await d.r.act("saveBook", { name, csv, ...ref, confirm: preview.hash })) as
+      | Book
+      | undefined;
+    if (result) {
+      select(result.key);
+      check(undefined);
+    }
+  }
   const { l, r, p, go } = d,
     act = r.act,
     [x, set] = useState<Exposure & { t: number }>();
   useEffect(() => {
     let ok = true;
     const timer = setTimeout(async () => {
-      const res = await act("portfolio", { t: p.t });
+      const res = id ? await act("valueBook", { key: id, t: p.t }) : await act("portfolio", { t: p.t });
       if (ok) set(res as Exposure & { t: number });
     }, 0);
     return () => {
       ok = false;
       clearTimeout(timer);
     };
-  }, [act, p.t]);
+  }, [act, p.t, id, book?.n]);
   return (
     <main className="split">
       <section className="pad">
-        <em>{l("SYNTHETIC DEMO · ORIGINAL", "합성 예시 · 원본")} / X-RAY</em>
+        <div className="row wrap">
+          <button aria-pressed={!book} onClick={() => select(null)}>
+            Demo
+          </button>
+          {d.s.research.portfolios?.map((v) => (
+            <button key={v.key} aria-pressed={v.key === id} onClick={() => select(v.key)}>
+              {v.name}
+            </button>
+          ))}
+        </div>
+        <em>
+          {book
+            ? l("MANUAL SNAPSHOT · HYPOTHETICAL HISTORY", "직접 입력 · 고정 수량 가정")
+            : l("SYNTHETIC DEMO · ORIGINAL", "합성 예시 · 원본")}{" "}
+          / X-RAY
+        </em>
+        {book && <p>Cost P&amp;L · {fmt(x?.pnl)} USDT · SIM</p>}
         {x && x.t === p.t ? (
           <>
             <h1>{fmt(x.nav)} USDT</h1>
@@ -681,6 +857,67 @@ export function Portfolio({ d }: { d: Desk }) {
         )}
       </section>
       <section className="dock">
+        <div className="stack">
+          <h2>{book ? l("Edit holdings", "보유 자산 수정") : l("Add holdings", "보유 자산 입력")}</h2>
+          <label>
+            Name
+            <input
+              aria-label="Portfolio name"
+              value={name}
+              onChange={(e) => {
+                rename(e.target.value);
+                check(undefined);
+              }}
+            />
+          </label>
+          <label>
+            CSV · SIM / USDT
+            <textarea
+              aria-label="Holdings CSV"
+              rows={5}
+              value={csv}
+              onChange={(e) => {
+                input(e.target.value);
+                check(undefined);
+              }}
+            />
+          </label>
+          <small>BTCUSDT,0.02,60000,　·　ETHUSDT,1,,</small>
+          <button
+            className="soft"
+            onClick={async () => check((await r.act("previewBook", { name, csv })) as typeof preview)}
+          >
+            Preview CSV
+          </button>
+          {preview && (
+            <>
+              <pre>{preview.book.csv}</pre>
+              <small>Local session · until erased · no broker access</small>
+              <button className="cta" onClick={submit}>
+                {l("Confirm local save", "로컬 저장 동의")}
+              </button>
+            </>
+          )}
+          {book && (
+            <div className="row wrap">
+              <button onClick={() => save("holdings", book)}>Export JSON</button>
+              <button
+                onClick={async () => {
+                  if (confirm("Delete local holdings?") && (await r.act("deleteBook", ref)))
+                    select(null);
+                }}
+              >
+                Delete holdings
+              </button>
+            </div>
+          )}
+        </div>
+        {book && x?.covariance && (
+          <details>
+            <summary>Covariance</summary>
+            <pre>{JSON.stringify(x.covariance, null, 2)}</pre>
+          </details>
+        )}
         <h2>{l("Allocation", "자산 비중")}</h2>
         {x?.t === p.t && (
           <>
@@ -708,10 +945,12 @@ export function Portfolio({ d }: { d: Desk }) {
           </>
         )}
         <p>
-          {l(
-            "Fixed demo positions. Your watchlist is separate.",
-            "고정 예시 포지션입니다. 관심 종목과 별개입니다.",
-          )}
+          {book
+            ? l("Constant holdings. No cash flows.", "고정 수량 가정 · 입출금 제외")
+            : l(
+                "Fixed demo positions. Your watchlist is separate.",
+                "고정 예시 포지션입니다. 관심 종목과 별개입니다.",
+              )}
         </p>
       </section>
     </main>

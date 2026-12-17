@@ -56,6 +56,10 @@ export default function Workspace({ data, account }: { data: DeskData; account: 
     menu = useRef<HTMLDialogElement>(null);
   const l = (a: string, b: string) => (ko ? b : a);
   function go(view: Screen, next: Partial<Place> = {}, replace = false) {
+    if (p.view === "Studio" && document.querySelector("[data-unsaved=true]")) {
+      window.dispatchEvent(new CustomEvent("orbit-flush", { detail: () => go(view, next, replace) }));
+      return;
+    }
     const v = { ...p, view, origin: view === p.view ? p.origin : p.view, ...next };
     if (!Number.isFinite(v.t) || v.t > end || v.t <= start || v.t % 900) return;
     const u = new URL(location.href);
@@ -139,10 +143,19 @@ export default function Workspace({ data, account }: { data: DeskData; account: 
       {l(v, labels[screens.indexOf(v)])}
     </button>
   );
-  const asset = data.instruments.find((a) => a.symbol === p.symbol),
+  const qa = s?.qaFixture,
+    scoped = qa
+      ? {
+          ...data,
+          instruments: data.instruments.map((a) =>
+            a.symbol === qa.symbol ? { ...a, series: qa.series } : a,
+          ),
+        }
+      : data;
+  const asset = scoped.instruments.find((a) => a.symbol === p.symbol),
     version = s?.library.find((v) => v.hash === p.version);
   const d: Desk | null =
-    asset && s ? { s, p, asset, data, r, l, ko, light, version, end, start, go } : null;
+    asset && s ? { s, p, asset, data: scoped, r, l, ko, light, version, end, start, go } : null;
   const View = renderers[p.view],
     invalid =
       p.version &&
@@ -200,6 +213,7 @@ export default function Workspace({ data, account }: { data: DeskData; account: 
         </div>
       </header>
       <div className="bar row">
+        {qa && <small>ICT GOLD · SIM</small>}
         {p.view !== "Home" && (
           <button aria-label="Back" onClick={() => (history.state?.orbit ? history.back() : go("Home"))}>
             <Undo2 />

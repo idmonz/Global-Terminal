@@ -1,3 +1,192 @@
+.nx .flow {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  position: relative;
+}
+.nx .edges {
+  padding-left: 20px;
+  position: relative;
+}
+.nx .edges > .flow {
+  padding: 7px 0;
+}
+.nx .edges > .flow:before,
+.nx .edges > .flow:after {
+  content: "";
+  position: absolute;
+  left: -20px;
+  top: 0;
+  height: 100%;
+  border-left: 1px solid var(--sub);
+}
+.nx .edges > .flow:first-child:before {
+  top: 50%;
+  height: 50%;
+}
+.nx .edges > .flow:last-child:before {
+  height: 50%;
+}
+.nx .edges > .flow:only-child:before {
+  display: none;
+}
+.nx .edges > .flow:after {
+  top: 50%;
+  width: 20px;
+  height: 0;
+  border: 0;
+  border-top: 1px solid var(--sub);
+}
+.nx .flow .vertex {
+  position: relative;
+  width: 14em;
+  text-align: left;
+  display: grid;
+  gap: 4px;
+  background: var(--sheet);
+  padding: 14px;
+  box-shadow: 0 6px 10px #0002;
+  border: 1px solid var(--edge);
+  border-left: 3px solid var(--logic);
+}
+.nx .flow .vertex[aria-pressed="true"] {
+  background: var(--active);
+  outline: 1px solid var(--mint);
+}
+.nx .vertex strong {
+  font-size: 0.88em;
+  font-weight: 500;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.nx .flow .vertex:has(+ .edges):after {
+  content: "";
+  position: absolute;
+  right: -19px;
+  width: 18px;
+  top: 50%;
+  border-top: 1px solid var(--sub);
+}
+.nx .flow .vertex.window {
+  border-left-color: var(--clock);
+}
+.nx .flow .vertex.evt {
+  border-left-color: var(--mint);
+}
+.nx .flow .vertex.cmp {
+  border-left-color: var(--up);
+}
+.nx .studio .tree.graph {
+  margin: 0;
+  max-height: 68dvh;
+  width: 100%;
+  padding: 30px;
+  overflow: auto;
+}
+.nx .draftbar {
+  padding: 10px;
+  background: var(--raised);
+  border-radius: 10px;
+}
+.nx .linked .charts {
+  height: 290px;
+}
+.nx .tree.graph {
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  max-width: 100%;
+  overflow: auto;
+  padding: 24px;
+}
+.nx .graph .branch {
+  margin: 0 0 0 24px;
+  padding: 6px 0 6px 24px;
+  position: relative;
+  border-color: var(--mint);
+}
+.nx .graph .branch:before {
+  content: "";
+  position: absolute;
+  top: 26px;
+  left: 0;
+  width: 24px;
+  height: 1px;
+  background: var(--mint);
+}
+.nx .graph .block {
+  min-width: 170px;
+  max-width: 290px;
+  padding: 13px;
+  border-radius: 12px;
+  white-space: normal;
+}
+.nx .graph .block small {
+  display: none;
+}
+.nx .tree .block:has(span) {
+  box-shadow: inset 0 1px 0 #ffffff0d;
+}
+.nx .orb {
+  filter: drop-shadow(0 12px 19px #01080880);
+}
+.nx .atlas .info {
+  backdrop-filter: blur(18px);
+}
+.nx .lab .labtabs {
+  display: none;
+}
+@media (max-width: 1024px) {
+  .nx .draftbar {
+    grid-column: 1/-1;
+  }
+  .nx .studio aside.inspector {
+    display: none;
+  }
+  .nx .studio aside.inspector.sheet {
+    position: fixed;
+    z-index: 12;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    max-height: 65dvh;
+    display: flex;
+    overflow: auto;
+    border-radius: 18px 18px 0 0;
+    border-top: 2px solid var(--mint);
+    background: var(--sheet);
+    box-shadow: 0 -24px 80px #0009;
+    padding: 18px 18px max(24px, env(safe-area-inset-bottom));
+  }
+  .nx .inspector.sheet button.mobile {
+    display: block;
+    position: sticky;
+    top: 0;
+    background: var(--active);
+    z-index: 2;
+  }
+  .nx .lab .labtabs {
+    display: flex;
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--sheet);
+    padding: 5px;
+    justify-content: space-evenly;
+  }
+  .nx .labtabs button {
+    padding: 5px;
+    font-size: 13px;
+    min-height: 44px;
+  }
+  .nx .lab:not([data-panel="Settings"]) aside,
+  .nx .lab[data-panel="Settings"] section,
+  .nx .lab:not([data-panel="Results"]) .labresults,
+  .nx .lab:not([data-panel="Compare"]) .labcompare,
+  .nx .lab:not([data-panel="Trades"]) .labtrades {
+    display: none;
+  }
+}
 .nx {
   --ground: #0d0e10;
   --sheet: #191a1e;

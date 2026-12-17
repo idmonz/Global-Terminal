@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import type { UTCTimestamp } from "lightweight-charts";
+import { useEffect, useState } from "react";
+
 import { Universe, Proof } from "./Home";
 import { priceRows, fmt, stamp, tf, bars, type Desk, type Trace, type Revision } from "./model";
 type Sample = { bars: number[][]; trace: Trace; known_at: number; dataset: string };
@@ -9,181 +9,7 @@ type Branch = Revision & {
     affected: unknown[];
   };
 };
-function Canvas({
-  rows,
-  peer,
-  light,
-  marker,
-}: {
-  rows: number[][];
-  peer: number[][];
-  light: boolean;
-  marker: string;
-}) {
-  const stage = useRef<HTMLDivElement>(null),
-    other = useRef<HTMLDivElement>(null),
-    [index, cursor] = useState(-1),
-    [err, error] = useState(false);
-  const move = useRef<(op: string) => void>(() => {});
-  useEffect(() => {
-    let closed = false,
-      release = () => {};
-    void import("lightweight-charts")
-      .then((L) => {
-        if (closed || !stage.current || !rows.length) return;
-        const build = (el: HTMLDivElement, a: number[][]) => {
-          const grid = { color: light ? "#ebebeb" : "#222426" },
-            up = light ? "#187444" : "#b3e777",
-            down = light ? "#b62347" : "#f37882";
-          const chart = L.createChart(el, {
-            autoSize: true,
-            layout: {
-              background: { color: light ? "#ffffff" : "#101113" },
-              textColor: light ? "#313437" : "#c0c2c4",
-              fontSize: 11,
-            },
-            grid: { vertLines: grid, horzLines: grid },
-            timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 3 },
-            crosshair: { mode: L.CrosshairMode.Normal },
-          });
-          const data = a.map(([t, o, h, l, c]) => ({
-            time: t as UTCTimestamp,
-            open: o / 100,
-            high: h / 100,
-            low: l / 100,
-            close: c / 100,
-          }));
-          const series = chart.addSeries(L.CandlestickSeries, {
-            upColor: up,
-            downColor: down,
-            wickUpColor: up,
-            wickDownColor: down,
-            borderVisible: false,
-          });
-          series.setData(data);
-          series.priceScale().applyOptions({ scaleMargins: { top: 0.1, bottom: 0.26 } });
-          const vol = chart.addSeries(L.HistogramSeries, {
-            priceScaleId: "volume",
-            priceFormat: { type: "volume" },
-            lastValueVisible: false,
-            priceLineVisible: false,
-          });
-          vol.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
-          vol.setData(
-            data.map((v, i) => ({
-              time: v.time,
-              value: a[i][5],
-              color: (v.close >= v.open ? up : down) + "88",
-            })),
-          );
-          const avg = chart.addSeries(L.LineSeries, {
-            lineWidth: 1,
-            color: light ? "#8246cb" : "#c5a5ff",
-            priceLineVisible: false,
-            lastValueVisible: false,
-          });
-          avg.setData(
-            data.slice(19).map((v, i) => ({
-              time: v.time,
-              value: data.slice(i, i + 20).reduce((x, y) => x + y.close, 0) / 20,
-            })),
-          );
-          if (marker && data.length)
-            L.createSeriesMarkers(series, [
-              {
-                time: data.at(-1)!.time,
-                position: "aboveBar",
-                shape: "circle",
-                color: light ? "#007653" : "#62deca",
-                text: marker,
-              },
-            ]);
-          const reset = () =>
-            chart.timeScale().setVisibleLogicalRange({
-              from: Math.max(0, a.length - Math.floor(el.clientWidth / 7)),
-              to: a.length + 3,
-            });
-          reset();
-          el.dataset.ready = "true";
-          return { chart, series, data, reset };
-        };
-        const group = [build(stage.current, rows)];
-        if (other.current && peer.length) group.push(build(other.current, peer));
-        let syncing = false;
-        group.forEach((v, i) =>
-          v.chart.subscribeCrosshairMove((e) => {
-            if (syncing) return;
-            syncing = true;
-            const target = group[1 - i],
-              time = Number(e.time);
-            if (!time) {
-              cursor(-1);
-              target?.chart.clearCrosshairPosition();
-            } else {
-              cursor(rows.findLastIndex((b) => b[0] <= time));
-              const pt = target?.data.findLast((b) => b.time <= time);
-              if (target && pt) target.chart.setCrosshairPosition(pt.close, pt.time, target.series);
-            }
-            syncing = false;
-          }),
-        );
-        move.current = (op) =>
-          group.forEach((v) => {
-            const a = v.chart.timeScale(),
-              range = a.getVisibleLogicalRange();
-            if (op === "reset" || !range) return v.reset();
-            const n = range.to - range.from,
-              delta = op === "←" ? -8 : op === "→" ? 8 : 0;
-            a.setVisibleLogicalRange({
-              from: range.from + delta + (op === "+" ? 0.2 * n : op === "−" ? -0.25 * n : 0),
-              to: range.to + delta,
-            });
-          });
-        release = () => group.forEach((v) => v.chart.remove());
-      })
-      .catch(() => {
-        if (!closed) error(true);
-      });
-    return () => {
-      closed = true;
-      release();
-    };
-  }, [rows, peer, light, marker]);
-  const b = rows[index] || rows.at(-1);
-  if (!b || err) return <p role="alert">{err ? "Renderer unavailable" : "No eligible closed bars"}</p>;
-  return (
-    <>
-      <div className="row wrap">
-        <small>{stamp(b[0])} UTC</small>
-        {["O", "H", "L", "C"].map((x, i) => (
-          <span key={x}>
-            {x} {fmt(b[i + 1] / 100)}
-          </span>
-        ))}{" "}
-        V {b[5]} <em>SMA20</em>
-        <div className="row push">
-          {["←", "→", "−", "+", "reset"].map((v) => (
-            <button key={v} onClick={() => move.current(v)}>
-              {v}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className={"charts " + (peer.length ? "pair" : "")}>
-        <div ref={stage} className="plot" />
-        {peer.length > 0 && <div className="plot" ref={other} />}
-      </div>
-      <input
-        type="range"
-        aria-label="Candle"
-        value={index < 0 ? rows.length - 1 : index}
-        max={rows.length - 1}
-        min={0}
-        onChange={(e) => cursor(+e.target.value)}
-      />
-    </>
-  );
-}
+import { Chart } from "./Runtime";
 export default function Markets({ d }: { d: Desk }) {
   return <Market key={JSON.stringify(d.p)} d={d} />;
 }
@@ -204,6 +30,7 @@ function Market({ d }: { d: Desk }) {
         const stored = JSON.parse(localStorage.getItem("orbit.layout") || "{}");
         if (stored.width >= 280 && stored.width <= 540) resize(stored.width);
         collapse(stored.hide === true);
+        toggle(localStorage.getItem("orbit.split") === "1");
       } catch {}
       if (!p.version) return;
       const value = (await act("sample", { version: p.version, revision: p.revision, t: p.t })) as
@@ -266,7 +93,13 @@ function Market({ d }: { d: Desk }) {
             </button>
           ))}
           {raw && (
-            <button aria-pressed={split} onClick={() => toggle(!split)}>
+            <button
+              aria-pressed={split}
+              onClick={() => {
+                toggle(!split);
+                localStorage.setItem("orbit.split", split ? "0" : "1");
+              }}
+            >
               Split · {peer}
             </button>
           )}
@@ -277,7 +110,8 @@ function Market({ d }: { d: Desk }) {
         {p.version && !sample ? (
           <p>{l("Waiting for exact sample", "해당 시점 데이터 대기")}</p>
         ) : (
-          <Canvas
+          <Chart
+            d={d}
             rows={rows}
             peer={split ? priceRows(raw, p.t, peer) : []}
             light={light}

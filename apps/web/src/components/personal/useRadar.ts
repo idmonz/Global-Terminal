@@ -151,6 +151,43 @@ export function useRadar(account: boolean, locked: boolean, orbit = false) {
     reading = useRef(false),
     proof = useRef(""),
     session = useRef("");
+  // Read-only and optimistic draft requests have separate lifetimes from a foreground mutation.
+  const query = useCallback(
+    async (action: string, fields: Record<string, unknown>, signal?: AbortSignal) => {
+      if (
+        locked ||
+        !orbit ||
+        ![
+          "saveDraft",
+          "discardDraft",
+          "overlay",
+          "attentionPage",
+          "sample",
+          "record",
+          "valueBook",
+        ].includes(action)
+      )
+        throw Error("Unavailable");
+      const same = () => session.current === token() && Boolean(token()) === account;
+      if (!same()) throw Error("Session changed");
+      const r = await fetch("/api/radar", {
+        method: "POST",
+        cache: "no-store",
+        body: JSON.stringify({ action, ...fields }),
+        headers: {
+          "Content-Type": "application/json",
+          "X-Radar": "manual",
+          "X-CSRF-Token": account ? session.current : proof.current,
+        },
+        signal: AbortSignal.any([AbortSignal.timeout(18000), ...(signal ? [signal] : [])]),
+      });
+      const value = await r.json();
+      if (!same()) throw Error("Session changed");
+      if (!r.ok) throw Error(value.code || "Unavailable");
+      return value;
+    },
+    [locked, orbit, account],
+  );
   const act = useCallback(
     async (action: string, fields: Record<string, unknown> = {}) => {
       if (locked) return;
@@ -210,7 +247,7 @@ export function useRadar(account: boolean, locked: boolean, orbit = false) {
         if (orbit) Object.assign(page, { research: await rpc("research", {}) });
         else {
           page.library = page.library.filter((v) => v.spec.schema_version === "2.0.0");
-          page.items = page.items.filter((a) => String(a.version.spec.schema_version) !== "3.0.0");
+          page.items = page.items.filter((a) => !String(a.version.spec.schema_version).startsWith("3."));
           page.events = page.events.filter((e) => page.items.some((a) => a.id === e.activation));
         }
         set(page);
@@ -267,6 +304,7 @@ export function useRadar(account: boolean, locked: boolean, orbit = false) {
     snapshot: locked ? null : snapshot,
     entry: locked ? null : entry,
     act,
+    query,
     error: locked ? "Profile locked" : error,
     pending: locked ? "" : pending,
     cancel: () => current.current?.abort(),

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useId, useEffect } from "react";
 import {
   ArrowUpRight,
   AudioLines,
@@ -24,17 +24,27 @@ import {
   type Trace,
   type Profile as Twin,
 } from "./model";
+import { LinkedChart } from "./Runtime";
 export function Orb() {
+  const gradient = useId();
   return (
     <svg aria-hidden="true" className="orb" viewBox="-166 -130 332 260">
-      {Array.from({ length: 76 }, (_, i) => (
+      <defs>
+        <linearGradient id={gradient} x1="0" y1=".1" x2="1" y2=".7">
+          {["#ffe4b0", "#70e4ba", "#073433", "#4effd7", "#195151"].map((c, i) => (
+            <stop key={i} offset={i / 4} stopColor={c} />
+          ))}
+        </linearGradient>
+      </defs>
+      {Array.from({ length: 60 }, (_, i) => (
         <ellipse
           key={i}
-          rx={132 - i * 0.72}
-          ry={38 + i * 0.53}
-          transform={"rotate(" + (i * 2.22 - 104) + ") translate(29,0)"}
-          stroke={"hsl(" + (130 + i * 0.92) + " 72% " + (91 - i * 0.62) + "%)"}
-          fill="#06282215"
+          rx={105 - i * 0.62}
+          ry={34 + i * 0.45}
+          transform={"rotate(" + (i * 2.55 - 74) + ") translate(" + (18 + 24 * Math.sin(i / 11)) + ",0)"}
+          stroke={"url(#" + gradient + ")"}
+          strokeWidth={2.7}
+          fill="#082120bf"
         />
       ))}
     </svg>
@@ -131,6 +141,33 @@ export function Proof({ d, trace }: { d: Desk; trace: Trace }) {
         {trace.reason ? trace.reason + " · " : ""}
         {trace.time}
       </p>
+      {trace.nodes?.map(
+        ({ id, witness: w, state }) =>
+          w && (
+            <div className="line stack" key={id}>
+              <strong>
+                {id} · {state}
+              </strong>
+              <small>
+                {stamp(w.start)} → {stamp(w.end)} UTC · {l("Current", "현재")} {w.current} · {w.count}{" "}
+                matches · {w.missing} gaps
+              </small>
+              {[w.a, w.b || w.match].map(
+                (ref, i) =>
+                  ref && (
+                    <button
+                      key={i}
+                      className="soft"
+                      data-witness={ref.hash}
+                      onClick={() => d.go("Markets", { t: ref.matched_at, tf: "15m", experiment: null })}
+                    >
+                      {ref.node} ↗ {stamp(ref.matched_at)} · {ref.hash.slice(0, 8)}
+                    </button>
+                  ),
+              )}
+            </div>
+          ),
+      )}
       {trace.trace.map((n) => (
         <div className="line" key={n.id}>
           <div className="row">
@@ -212,13 +249,29 @@ function Change({ d, e, inbox }: { d: Desk; e: EventRow; inbox: boolean }) {
               <Star />
             </button>
             <button onClick={() => action("snooze")}>1h</button>
-            <button aria-label="Acknowledge" onClick={() => action("ack")}>
+            <button
+              aria-label={e.read ? "Mark unread" : "Acknowledge"}
+              onClick={() => action(e.read ? "unread" : "ack")}
+            >
               <Check />
             </button>
           </>
         )}
       </div>
-      {entry && <Proof d={d} trace={entry} />}
+      {entry && (
+        <Proof
+          d={
+            a
+              ? {
+                  ...d,
+                  go: (view, next) =>
+                    go(view, { ...pick(a.version), activation: a.id, episode: e.episode, ...next }),
+                }
+              : d
+          }
+          trace={entry}
+        />
+      )}
     </div>
   );
 }
@@ -353,6 +406,9 @@ export function Home({ d }: { d: Desk }) {
         ))}
       </section>
       <section className="box cop">
+        <button className="row line" onClick={() => go("Portfolio")}>
+          Portfolio X-Ray ↗　{s.research.portfolios?.[0]?.name || l("Add holdings", "보유 자산 입력")}
+        </button>
         <em>
           <AudioLines /> GLOBAL COPILOT
         </em>
@@ -529,7 +585,52 @@ export function Radar({ d }: { d: Desk }) {
         ? a.symbol.localeCompare(b.symbol)
         : Number(b.id === p.activation) - Number(a.id === p.activation),
     );
-  const queue = priority(d);
+  type Page = { items: EventRow[]; next: string | null; count: number; snapshot: string };
+  const [read, seen] = useState("unread"),
+    [importance, rank] = useState(""),
+    [cursors, move] = useState<(string | null)[]>([null]),
+    [page, load] = useState<Page>(),
+    [failure, fail] = useState("");
+  const query = r.query,
+    until = p.t,
+    cursor = cursors.at(-1) ?? null;
+  useEffect(() => {
+    if (tab) return;
+    const controller = new AbortController();
+    void query(
+      "attentionPage",
+      { cursor, limit: 20, filters: { until, read, ...(importance ? { importance } : {}) } },
+      controller.signal,
+    )
+      .then((v) => {
+        load(v);
+        fail("");
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) fail(e.message);
+      });
+    return () => controller.abort();
+  }, [query, until, read, importance, cursor, tab, s]);
+  async function exportQueue() {
+    if (!page) return;
+    const items = [...page.items];
+    let next = page.next;
+    try {
+      while (next) {
+        const v: Page = await query("attentionPage", {
+          cursor: next,
+          limit: 100,
+          filters: { until, read, ...(importance ? { importance } : {}) },
+        });
+        items.push(...v.items);
+        next = v.next;
+      }
+      if (items.length === page.count) save("attention", { until, read, importance, items });
+    } catch {
+      fail("Snapshot expired");
+    }
+  }
+  const queue = page?.items || [];
   const rows =
     tab === 0
       ? queue
@@ -597,7 +698,17 @@ export function Radar({ d }: { d: Desk }) {
                 {series.length} {l("closed candles", "확정 봉")}
               </small>
             </div>
-            <Trend large values={series.map((b) => b[4])} />
+            {focus.version.spec.schema_version === "3.1.0" ? (
+              <LinkedChart
+                d={{
+                  ...d,
+                  p: { ...p, ...pick(focus.version), t: focus.cursor! },
+                  version: focus.version,
+                }}
+              />
+            ) : (
+              <Trend large values={series.map((b) => b[4])} />
+            )}
             <div className="row wrap">
               {focus.latest.trace.map((n) => (
                 <button
@@ -635,6 +746,48 @@ export function Radar({ d }: { d: Desk }) {
             </button>
           ))}
         </div>
+        {tab === 0 && (
+          <div className="row line wrap">
+            <select
+              aria-label="Read state"
+              value={read}
+              onChange={(e) => {
+                move([null]);
+                seen(e.target.value);
+              }}
+            >
+              {["unread", "read", "all"].map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
+            <select
+              aria-label="Priority"
+              value={importance}
+              onChange={(e) => {
+                move([null]);
+                rank(e.target.value);
+              }}
+            >
+              <option value="">Priority</option>
+              {["pinned", "gap", "confirmed", "change"].map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
+            <button disabled={!cursor} onClick={() => move(cursors.slice(0, -1))}>
+              ←
+            </button>
+            <small>
+              {cursors.length} / {Math.max(1, Math.ceil((page?.count || 0) / 20))}
+            </small>
+            <button disabled={!page?.next} onClick={() => move([...cursors, page!.next])}>
+              →
+            </button>
+            <button disabled={!!cursor || !page?.count} onClick={exportQueue}>
+              Export {page?.count}
+            </button>
+            {failure && <p role="alert">{failure}</p>}
+          </div>
+        )}
         {tab === 0 && rows.length > 0 && (
           <button
             onClick={() => r.act("inbox", { op: "ack", events: rows.slice(0, 10).map((v) => v.id) })}

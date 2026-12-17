@@ -11,7 +11,8 @@ export async function POST(request: NextRequest) {
   const n = Number(request.headers.get("content-length"));
   if (!Number.isSafeInteger(n) || n < 1 || n > 16384)
     return Response.json({ code: "too_large" }, { status: 413 });
-  const root = "http://127.0.0.1:8000";
+  const root =
+    process.env.GT_RADAR_QA === "isolated-52" ? "http://127.0.0.1:8052" : "http://127.0.0.1:8000";
   try {
     const body = await request.text();
     if (Buffer.byteLength(body) !== n) return new Response(null, { status: 400 });

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2, Undo2, Redo2, Boxes } from "lucide-react";
 import {
   tf,
@@ -14,10 +14,12 @@ import {
   type NodeSpec as N,
   type Spec,
   type Published,
+  type Draft,
   type Trace,
   type Act,
 } from "./model";
 import { Proof, Trend } from "./Home";
+import { LinkedChart } from "./Runtime";
 const comparisons = ["compare", "cross"],
   groups = ["all", "any"],
   wrappers = ["not", "edge", "state", "within"],
@@ -100,9 +102,11 @@ export default function Studio({ d }: { d: Desk }) {
 }
 function Editor({ d }: { d: Desk }) {
   const { s, r, p, go, l, version } = d,
-    cap = s.research.capabilities;
+    resume = s.research.drafts?.find(
+      (v) => v.base === (p.version || null) && v.spec.symbol === p.symbol,
+    );
   const [draft, set] = useState<Spec>(
-      version?.spec.schema_version === "3.0.0" ? version.spec : initial(d),
+      resume?.spec || (version?.spec.schema_version.startsWith("3.") ? version.spec : initial(d)),
     ),
     [back, past] = useState<Spec[]>([]),
     [front, future] = useState<Spec[]>([]),
@@ -115,7 +119,90 @@ function Editor({ d }: { d: Desk }) {
     [after, cutoff] = useState(d.end - 86400 * 3),
     [ttl, expire] = useState(8),
     [cooldown, wait] = useState(0),
-    [zoom, scale] = useState(100);
+    [zoom, scale] = useState(100),
+    [mode, view] = useState("Tree"),
+    [sheet, show] = useState(false),
+    [saved, mark] = useState<Draft | undefined>(resume),
+    [issue, fail] = useState(""),
+    [busy, waitSave] = useState(false);
+  const modern = draft.schema_version === "3.1.0",
+    registry = s.research.capabilities31,
+    cap = modern ? registry : s.research.capabilities;
+  const deferred = useRef<(() => void) | null>(null);
+  const lock = useRef(false),
+    dirty = !!back.length || !!front.length;
+  const changed = dirty && JSON.stringify(draft) !== JSON.stringify(saved?.spec);
+  const query = r.query;
+  const persist = async (copy = false) => {
+    if (lock.current) return;
+    lock.current = true;
+    waitSave(true);
+    try {
+      const v: Draft = await query("saveDraft", {
+        key: copy ? null : (saved?.key ?? null),
+        expected: copy ? 0 : (saved?.n ?? 0),
+        base: p.version || null,
+        spec: draft,
+      });
+      mark({ ...v, spec: draft });
+      fail("");
+      await r.act("list");
+      return v;
+    } catch (e) {
+      fail(e instanceof Error ? e.message : "Offline");
+    } finally {
+      lock.current = false;
+      waitSave(false);
+    }
+  };
+  useEffect(() => {
+    if (issue) {
+      deferred.current = null;
+      return;
+    }
+    if (!changed && !busy && deferred.current) {
+      const nav = deferred.current;
+      deferred.current = null;
+      nav();
+      return;
+    }
+    if (!changed || busy) return;
+    const timer = setTimeout(() => void persist(), 550);
+    return () => clearTimeout(timer);
+  });
+  useEffect(() => {
+    if (!changed) return;
+    const flush = (e: Event) => {
+      deferred.current = (e as CustomEvent).detail;
+      if (!busy) void persist();
+    };
+    window.addEventListener("orbit-flush", flush);
+    const protect = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = true;
+    };
+    window.addEventListener("beforeunload", protect);
+    return () => {
+      window.removeEventListener("beforeunload", protect);
+      window.removeEventListener("orbit-flush", flush);
+    };
+  });
+  async function discard() {
+    if (busy) return;
+    if (saved)
+      try {
+        await query("discardDraft", { key: saved.key, expected: saved.n });
+      } catch {
+        fail("Conflict · reload");
+        return;
+      }
+    mark(undefined);
+    past([]);
+    future([]);
+    restore(version?.spec || initial(d));
+    fail("");
+    void r.act("list");
+  }
   const versions = s.library.filter((v) => v.spec.strategy_id === draft.strategy_id),
     next = Math.max(0, ...versions.map((v) => v.spec.version)) + 1;
   const nodes = descend(draft.root),
@@ -126,9 +213,9 @@ function Editor({ d }: { d: Desk }) {
     siblings = parent?.children || [],
     i = siblings.indexOf(node);
   const live =
-    version?.spec.schema_version === "3.0.0" && version.spec === draft
+    version?.spec.schema_version.startsWith("3.") && version.spec === draft
       ? version
-      : version?.spec.schema_version === "3.0.0" &&
+      : version?.spec.schema_version.startsWith("3.") &&
           JSON.stringify(version.spec) === JSON.stringify(draft)
         ? version
         : undefined;
@@ -162,7 +249,17 @@ function Editor({ d }: { d: Desk }) {
     let v: N = { id: uid(), type, children: [node] };
     if (type === "sequence" || type === "within") v.bars = 4;
     if (type === "sequence") v.children = [node, leaf(uid(), draft.cadence)];
-    if (comparisons.includes(type)) {
+    if (type === "structure") {
+      const val: N = { id: uid(), type, tf: "1h", kind: "SWEEP", direction: "UP", ...registry.defaults };
+      replace(
+        node,
+        groups.includes(k)
+          ? { ...node, children: [...(node.children || []), val] }
+          : { type: "all", id: uid(), children: [node, val] },
+      );
+      select(val.id);
+      show(true);
+    } else if (comparisons.includes(type)) {
       v = { ...leaf(uid(), draft.cadence), type };
       if (groups.includes(k)) replace(node, { ...node, children: [...node.children!, v] });
       else replace(node, { type: "all", id: uid(), children: [node, v] });
@@ -182,7 +279,7 @@ function Editor({ d }: { d: Desk }) {
       );
       return;
     }
-    if (v.spec.schema_version !== "3.0.0") {
+    if (!v.spec.schema_version.startsWith("3.")) {
       warn("StrategySpec v3 only");
       return;
     }
@@ -193,7 +290,7 @@ function Editor({ d }: { d: Desk }) {
     agree(v);
   }
   async function publish() {
-    if (!valid) return;
+    if (!valid || changed || busy) return;
     const v = (await r.act("publish", { version: valid })) as Published | undefined;
     if (v) {
       set(v.spec);
@@ -209,6 +306,37 @@ function Editor({ d }: { d: Desk }) {
     )) as Act | undefined;
     if (a) go("Radar", { ...pick(live), activation: a.id });
   }
+  function diagram(x: N): React.ReactNode {
+    const pair = x.children || [],
+      leaf = comparisons.includes(x.type);
+    return (
+      <div className="flow" key={x.id}>
+        <button
+          data-node={x.id}
+          aria-pressed={x.id === node.id}
+          className={"vertex " + (leaf ? "cmp" : x.kind ? "evt" : x.bars ? "window" : "group")}
+          onClick={() => {
+            select(x.id);
+            show(true);
+          }}
+        >
+          <em>
+            {(x.kind || x.type).toUpperCase()}　{x.tf || pair[0]?.tf || ""}
+          </em>
+          <strong>
+            {leaf
+              ? label(pair[0]) + (x.op === "above" ? " > " : " < ") + label(pair[1])
+              : x.kind
+                ? x.direction
+                : x.bars
+                  ? "1…" + x.bars + " × " + draft.cadence
+                  : x.id}
+          </strong>
+        </button>
+        {!leaf && pair.length > 0 && <div className="edges">{pair.map(diagram)}</div>}
+      </div>
+    );
+  }
   function branch(x: N, depth = 0): React.ReactNode {
     const c = comparisons.includes(x.type),
       pair = x.children || [],
@@ -219,10 +347,18 @@ function Editor({ d }: { d: Desk }) {
           className={"block " + (c ? "compare" : x.bars ? "temporal" : "")}
           data-node={x.id}
           aria-pressed={node.id === x.id}
-          onClick={() => select(x.id)}
+          onClick={() => {
+            select(x.id);
+            show(true);
+          }}
         >
           <b>{x.type.toUpperCase()}</b>
-          {c ? (
+          {x.kind ? (
+            <span>
+              {x.tf}　{x.kind}　{x.direction === "UP" ? "↗" : "↘"}　
+              {x.kind === "CHOCH" ? "Δ " + x.cooldown + " bars" : ""}
+            </span>
+          ) : c ? (
             <span>
               {frame}　 {label(pair[0])}　{x.op === "above" ? ">" : "<"}　{label(pair[1])}
             </span>
@@ -266,15 +402,85 @@ function Editor({ d }: { d: Desk }) {
             </small>
           </button>
         ))}
-      <small>ICT / FVG · {l("Unavailable", "미지원")}</small>
+      <small>OI / Funding · BLOCKED_RIGHTS</small>
     </div>
   );
   return (
-    <main className="studio">
+    <main className="studio" data-unsaved={changed}>
       <aside className="pad stack">
         <h2>
           <Boxes /> Strategy DNA
         </h2>
+        {registry && (
+          <>
+            <button
+              className="soft"
+              onClick={() => {
+                edit(s.research.ict);
+                select(s.research.ict.root.id);
+                view("Tree");
+              }}
+            >
+              ICT-MTF · 3.1
+            </button>
+            {!modern && (
+              <button onClick={() => edit({ ...draft, schema_version: "3.1.0" })}>
+                Upgrade draft → 3.1
+              </button>
+            )}
+            <div className="draftbar stack">
+              <div className="row wrap">
+                <button disabled={busy} onClick={() => persist()}>
+                  {l("Save draft", "초안 저장")}
+                </button>
+                <button disabled={busy} onClick={discard}>
+                  {l("Discard", "폐기")}
+                </button>
+              </div>
+              <small role="status">
+                {busy
+                  ? "…"
+                  : issue
+                    ? issue
+                    : changed
+                      ? "Unsaved"
+                      : saved
+                        ? "Saved · r" + saved.n
+                        : "Local · session required"}
+              </small>
+              {saved && !changed && !saved.valid && <small>{saved.error}</small>}
+              {issue && <button onClick={() => persist(true)}>Save as copy</button>}
+              <select
+                aria-label="Restore draft"
+                value={saved?.key || ""}
+                disabled={busy || changed}
+                onChange={(e) => {
+                  const a = s.research.drafts.find((v) => v.key === e.target.value);
+                  if (a) {
+                    mark(a);
+                    restore(a.spec);
+                    past([]);
+                    future([]);
+                    select(a.spec.root.id);
+                    fail("");
+                  }
+                }}
+              >
+                <option value="">Restore…</option>
+                {[
+                  ...s.research.drafts.filter(
+                    (v) => v.base === (p.version || null) && v.key !== saved?.key,
+                  ),
+                  ...(saved ? [saved] : []),
+                ].map((v) => (
+                  <option key={v.key} value={v.key}>
+                    {v.spec.title} · r{v.n}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </>
+        )}
         <label>
           {l("Title", "이름")}
           <input
@@ -314,7 +520,7 @@ function Editor({ d }: { d: Desk }) {
           >
             <option value="">{l("Draft", "초안")}</option>
             {s.library
-              .filter((v) => v.spec.schema_version === "3.0.0")
+              .filter((v) => v.spec.schema_version.startsWith("3."))
               .map((v) => (
                 <option key={v.hash} value={v.hash}>
                   {v.spec.title} · {v.spec.symbol} · v{v.spec.version}
@@ -372,18 +578,38 @@ function Editor({ d }: { d: Desk }) {
             {l("Validate", "검증")} v{next}
           </button>
           {valid && (
-            <button className="cta" disabled={!!r.pending} onClick={publish}>
+            <button className="cta" disabled={!!r.pending || changed || busy} onClick={publish}>
               {l("Publish", "버전 저장")} v{valid.spec.version}
             </button>
           )}
         </div>
         {problem && <p role="alert">{problem}</p>}
-        <div className="tree" style={{ fontSize: zoom + "%" }}>
-          {branch(draft.root)}
-          <button className="soft" onClick={() => add("compare")}>
-            ＋ {l("Add condition", "조건 추가")}
-          </button>
+        <div className="row wrap pad">
+          {["Tree", "Graph", "Chart"].map((v) => (
+            <button key={v} aria-pressed={mode === v} onClick={() => view(v)}>
+              {v}
+            </button>
+          ))}
+          <small>
+            {nodes.length}/64 · {draft.schema_version}
+          </small>
         </div>
+        {mode === "Chart" ? (
+          <div className="pad">
+            {live ? (
+              <LinkedChart d={d} />
+            ) : (
+              <p>{l("Publish to inspect immutable evidence", "발행 후 차트 근거를 확인하세요")}</p>
+            )}
+          </div>
+        ) : (
+          <div className={"tree " + (mode === "Graph" ? "graph" : "")} style={{ fontSize: zoom + "%" }}>
+            {mode === "Graph" ? diagram(draft.root) : branch(draft.root)}
+            <button hidden={mode === "Graph"} className="soft" onClick={() => add("compare")}>
+              ＋ {l("Add condition", "조건 추가")}
+            </button>
+          </div>
+        )}
         <details className="pad mobile">
           <summary>{l("Add block", "블록 추가")}</summary>
           {lib}
@@ -465,7 +691,21 @@ function Editor({ d }: { d: Desk }) {
           </section>
         )}
       </section>
-      <aside className="dock stack">
+      <aside
+        className={"dock stack inspector" + (sheet ? " sheet" : "")}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") show(false);
+        }}
+      >
+        <button
+          className="mobile"
+          onClick={() => {
+            show(false);
+            document.querySelector<HTMLButtonElement>('[data-node="' + node.id + '"]')?.focus();
+          }}
+        >
+          Close inspector
+        </button>
         <em>
           {l("INSPECTOR", "노드 설정")} / {node.id}
         </em>
@@ -505,17 +745,51 @@ function Editor({ d }: { d: Desk }) {
             <button onClick={() => replace(node, fields[0])}>{l("Unwrap", "해제")}</button>
           )}
         </div>
-        <Option
-          name={l("Block", "블록")}
-          value={k}
-          list={cmp ? comparisons : groups.includes(k) ? groups : k === "sequence" ? [k] : wrappers}
-          change={(type) => {
-            const n = { ...node, type };
-            delete n.bars;
-            if (type === "within") n.bars = 4;
-            replace(node, n);
-          }}
-        />
+        {node.kind ? (
+          <>
+            <Option
+              name="Event"
+              list={registry.structure}
+              value={node.kind}
+              change={(kind) => replace(node, { ...node, kind })}
+            />
+            <Option
+              name="Timeframe"
+              list={tf}
+              value={node.tf!}
+              change={(tf) => replace(node, { ...node, tf })}
+            />
+            <Option
+              name="Direction"
+              list={["UP", "DOWN"]}
+              value={node.direction!}
+              change={(direction) => replace(node, { ...node, direction })}
+            />
+            {Object.keys(registry.defaults).map((a) => (
+              <label key={a}>
+                {a} · {registry.bounds[a]?.join("–")}
+                <input
+                  type="number"
+                  value={Number(node[a as keyof N])}
+                  onChange={(e) => replace(node, editValue(node, a, +e.target.value))}
+                />
+              </label>
+            ))}
+            <small>min_gap · pivot → break / cooldown · CHOCH → CHOCH</small>
+          </>
+        ) : (
+          <Option
+            name={l("Block", "블록")}
+            value={k}
+            list={cmp ? comparisons : groups.includes(k) ? groups : k === "sequence" ? [k] : wrappers}
+            change={(type) => {
+              const n = { ...node, type };
+              delete n.bars;
+              if (type === "within") n.bars = 4;
+              replace(node, n);
+            }}
+          />
+        )}
         {node.bars !== undefined && (
           <label>
             {l("Closed bars", "확정 봉 수")}

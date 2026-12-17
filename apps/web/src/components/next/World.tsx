@@ -163,6 +163,44 @@ export default function World({ d }: { d: Desk }) {
                   </button>
                 )}
               </div>
+              <details className="line relations">
+                <summary>{l("Research graph", "연구 관계도")} ↗</summary>
+                <p>
+                  SIM · {active.region} → {active.layer}
+                </p>
+                <small>
+                  {l("Static proxy · hypothesis only", "고정 프록시 · 가설")} → {symbol || "—"}
+                </small>
+                {symbol &&
+                  s.research.portfolios?.map(
+                    (b) =>
+                      b.holdings.some((h) => h.symbol === symbol) && (
+                        <button key={b.key} onClick={() => go("Portfolio")}>
+                          {b.name} · {symbol} ↗
+                        </button>
+                      ),
+                  )}
+                {s.items
+                  .filter((a) => a.symbol === symbol)
+                  .map((a) => (
+                    <button
+                      key={a.id}
+                      onClick={() =>
+                        go("Radar", {
+                          ...detached,
+                          symbol: a.symbol,
+                          version: a.version.hash,
+                          activation: a.id,
+                        })
+                      }
+                    >
+                      {a.strategy} ↗
+                    </button>
+                  ))}
+                <p>
+                  {l("No observed causal link. Procedural terrain.", "인과 근거 없음 · 절차적 지형")}
+                </p>
+              </details>
               <p>
                 {s.items.filter((a) => a.enabled && a.symbol === symbol).length}{" "}
                 {l("linked strategies", "연결 전략")}

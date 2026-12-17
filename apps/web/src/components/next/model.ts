@@ -33,6 +33,15 @@ export const save = (name: string, obj: unknown) => {
 export type NodeSpec = {
   id: string;
   type: string;
+  kind?: string;
+  direction?: string;
+  left?: number;
+  right?: number;
+  min_gap?: number;
+  cooldown?: number;
+  ttl?: number;
+  multiple_bps?: number;
+  location_bps?: number;
   children?: NodeSpec[];
   bars?: number;
   tf?: string;
@@ -44,7 +53,7 @@ export type NodeSpec = {
   op?: string;
 };
 export type Spec = {
-  schema_version: "3.0.0";
+  schema_version: "3.0.0" | "3.1.0";
   strategy_id: string;
   title: string;
   symbol: string;
@@ -84,11 +93,36 @@ export const pick = (v: Published) => ({
   symbol: v.spec.symbol,
   tf: v.spec.cadence || "15m",
 });
+export type MatchRef = {
+  node: string;
+  matched_at: number;
+  origin: number;
+  available_at: number;
+  hash: string;
+  sources: string[];
+};
+export type Draft = {
+  key: string;
+  n: number;
+  spec: Spec;
+  base: string | null;
+  updated: string;
+  valid: boolean;
+  error: string;
+};
+export type Book = {
+  key: string;
+  n: number;
+  name: string;
+  csv: string;
+  holdings: { symbol: string; quantity: string; cost: string }[];
+};
 export type Trace = {
   time: string;
   state: string;
   truth?: string;
   reason?: string;
+  nodes?: { id: string; type: string; state: string; witness?: Trace["trace"][number]["witness"] }[];
   trace: {
     id: string;
     state: string;
@@ -98,6 +132,16 @@ export type Trace = {
     reason: string;
     actual: null | { left?: string; right?: string; close?: number; average?: string };
     available_at?: string;
+    witness?: {
+      start: number;
+      end: number;
+      current: string;
+      count: number;
+      missing: number;
+      match?: MatchRef;
+      a?: MatchRef;
+      b?: MatchRef;
+    };
   }[];
 };
 export type Act = Omit<Setup, "version" | "latest"> & {
@@ -147,6 +191,7 @@ export type Revision = {
   changed_count: number;
 };
 export type Snapshot = Omit<NonNullable<RadarClient["snapshot"]>, "library" | "items" | "events"> & {
+  qaFixture?: { symbol: string; series: Instrument["series"] };
   items: Act[];
   events: EventRow[];
   attention: EventRow[];
@@ -154,6 +199,15 @@ export type Snapshot = Omit<NonNullable<RadarClient["snapshot"]>, "library" | "i
   library: Published[];
   research: {
     profile: Profile | null;
+    drafts: Draft[];
+    portfolios: Book[];
+    ict: Spec;
+    exit31: Spec;
+    capabilities31: Snapshot["research"]["capabilities"] & {
+      structure: string[];
+      defaults: Record<string, number>;
+      bounds: Record<string, number[]>;
+    };
     notes: Note[];
     experiments: Experiment[];
     revisions: Revision[];
