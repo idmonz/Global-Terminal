@@ -220,7 +220,7 @@ def compare(spec, data, branch, until):
         old = evaluator(spec, data)
         checkpoint = _V2Incremental(old, branch)
         full = evaluator(spec, branch)
-    elif spec["schema_version"] == "3.0.0":
+    elif spec["schema_version"] in ("3.0.0","3.1.0"):
         from .orbit_ast import TreeEvaluator
 
         old = TreeEvaluator(spec, data)
