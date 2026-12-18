@@ -1,12 +1,12 @@
 # Release Package Report
 
-- created_at_utc: 2026-12-17T05:29:20.921950+00:00
-- zip_path: `dist/global_market_terminal_20261217T052920Z.zip`
-- selected_file_count_before_manifest: 1976
+- created_at_utc: 2026-12-18T02:02:43.826228+00:00
+- zip_path: `dist/global_market_terminal_20261218T020235Z.zip`
+- selected_file_count_before_manifest: 1992
 - manifest_entry_count: 1
-- expected_zip_entry_count_after_manifest: 1977
-- actual_zip_entry_count_after_manifest: 1977
-- legacy_file_count_alias: 1976
+- expected_zip_entry_count_after_manifest: 1993
+- actual_zip_entry_count_after_manifest: 1993
+- legacy_file_count_alias: 1992
 - external_excluded: true
 - data_cache_excluded: true
 - secrets_excluded: true
