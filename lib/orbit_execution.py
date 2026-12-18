@@ -30,8 +30,10 @@ def execution_spec(spec,settings):
         if type(exit_spec)!=dict or any(exit_spec.get(k)!=spec[k] for k in ("schema_version","symbol","cadence")):
             raise ValueError("incompatible_exit")
         checked(exit_spec)
+    isolated = spec["schema_version"] == "3.2.0"
     return {
-        "schema_version":"execution-2.0.0","mode":"SIM","position":"single_long_flat",
+        **({"precedence": "stop, take, hold, exit, invalidation", "risk_scope": "independent"} if isolated else {}),
+        "schema_version":"execution-2.1.0" if isolated else "execution-2.0.0","mode":"SIM","position":"single_long_flat",
         "timing":"next complete open","conflict":"exit first; no same-bar reentry",
         "gaps":"unfilled; do not replace with a later price","triggers":"CLOSE_TRIGGER",
         "rounding":"floor lots, ceil fee, adverse tick","tick":"0.01","lot":"0.000001",
@@ -79,6 +81,23 @@ def _candidate(t,step,trigger,account,entry_hash,exit_hash):
             "position":account.lots/LOTS,"realized":0,"trace_hash":entry_hash,"exit_trace_hash":exit_hash}
 
 
+def risk_decision(account, policy, mark, basis, when):
+    """Only inputs needed by the close policy can veto its evaluation."""
+    if not account.lots:
+        return "OFF", "FLAT"
+    if mark is None:
+        return "UNKNOWN", "NO_USABLE_CLOSE"
+    if not basis and (policy["stop_bps"] or policy["take_bps"]):
+        return "UNKNOWN", "NO_ENTRY_PRICE"
+    if policy["stop_bps"] and mark*BPS <= basis*(BPS-policy["stop_bps"]):
+        return "TRUE", "STOP_CLOSE_TRIGGER"
+    if policy["take_bps"] and mark*BPS >= basis*(BPS+policy["take_bps"]):
+        return "TRUE", "TAKE_CLOSE_TRIGGER"
+    if policy["hold"] and when >= account.exit_due:
+        return "TRUE", "FIXED_HOLD"
+    return "FALSE", "NO_TRIGGER"
+
+
 def simulate31(spec,data,until,settings,cancel):
     execution=execution_spec(spec,settings)
     def check():
@@ -92,8 +111,9 @@ def simulate31(spec,data,until,settings,cancel):
     split=settings["split"]
     if type(until)!=int or until%step or not engine.start<=split<until<=engine.limit:
         raise ValueError("invalid_experiment_range")
+    isolated=execution["schema_version"]=="execution-2.1.0"
     policy={
-        "simulator":SIMULATOR,"engine":engine_id(spec),"version":engine.version,
+        "simulator":"orbit/sim-independent-close-v2.1" if isolated else SIMULATOR,"engine":engine_id(spec),"version":engine.version,
         "execution":execution,"execution_hash":digest(execution),
         "exit_version":exit_engine.version if exit_engine else None,
         "dataset":source,"symbol":spec["symbol"],"venue":"SIM","product":"spot",
@@ -148,12 +168,26 @@ def simulate31(spec,data,until,settings,cancel):
         exit_hashes.append(digest(other) if other else None)
         state=decision["state"]
         exit_state=other["state"] if other else "OFF"
-        blocked=mark is None or "UNKNOWN" in (state,exit_state)
+        entry_blocked = mark is None or "UNKNOWN" in (state, exit_state)
+        blocked = entry_blocked
+        audit = {}
+        if isolated:
+            risk_state, reason = risk_decision(account, settings["risk"], mark, entry_ticks, t)
+            if account.lots:
+                blocked = mark is None
+            audit = {
+                "risk_state": risk_state, "risk_reason": reason,
+                "entry_blocked": entry_blocked,
+                "entry_reason": "NOT_READY" if entry_blocked else state,
+                "exit_reason": "EXIT_INPUT_MISSING" if exit_state=="UNKNOWN" else exit_state,
+                "eligibility": "NO_USABLE_CLOSE" if mark is None else "MARK_AVAILABLE",
+                "position_id": opened["position_id"] if opened else None,
+            }
         if not blocked:
             warmed=True
         if not warmed:
             warmup+=1
-        signal=state=="TRUE" and armed and not blocked
+        signal=state=="TRUE" and armed and not entry_blocked
         if state!="UNKNOWN":
             # A held true across a missing exit input or a conflicting exit does not create a delayed entry.
             armed=state=="FALSE"
@@ -161,7 +195,16 @@ def simulate31(spec,data,until,settings,cancel):
         trigger=None
         if not blocked:
             if account.lots:
-                trigger=_exit(account,settings["risk"],mark,entry_ticks,t,state,exit_state)
+                if isolated:
+                    if risk_state=="TRUE":
+                        trigger=reason
+                        conflict=exit_state=="TRUE"
+                    elif exit_state=="TRUE":
+                        trigger="EXIT_AST"
+                    elif settings["risk"]["invalidate"] and state=="FALSE":
+                        trigger="INVALIDATION"
+                else:
+                    trigger=_exit(account,settings["risk"],mark,entry_ticks,t,state,exit_state)
                 conflict=conflict or bool(signal and trigger)
             elif signal and not conflict:
                 trigger="SIGNAL"
@@ -178,10 +221,16 @@ def simulate31(spec,data,until,settings,cancel):
             "mark":mark/100 if mark is not None else None,
             "benchmark":settings["cash"]*mark/base_mark if mark is not None and base_mark else None,
             "realized":_money(account.realized),"unrealized":_money(unrealized),"state":state,"signal":signal,
-            "exit_state":exit_state,"blocked":blocked,"conflict":conflict,"trigger":trigger,
+            **audit, "exit_state":exit_state,"blocked":blocked,"conflict":conflict,"trigger":trigger,
         })
         if trigger:
             pending=_candidate(t,step,trigger,account,hashes[-1],exit_hashes[-1])
+            if isolated:
+                pid=opened["position_id"] if opened else digest([source,engine.version,policy["execution_hash"],t])
+                pending.update(position_id=pid,decision_time=t,candidate_fill_time=t,
+                               decision_available_at=max(t,data.get("revision",{}).get("known_at",t)),
+                               risk_id=digest([pid,execution["risk"]]),policy_hash=policy["execution_hash"],
+                               risk_state=risk_state,entry_state=state,exit_state=exit_state)
             ledger.append(pending)
     pivot=(split-engine.start)//step+1
     check()

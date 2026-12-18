@@ -132,7 +132,7 @@ def _metrics(curve, ledger, initial):
 
 def simulate(spec, data, until, settings, cancel=None):
     """Chronological audit ledger, continuous capital across the IS/OOS boundary."""
-    if type(spec)==dict and spec.get("schema_version")=="3.1.0":
+    if type(spec)==dict and spec.get("schema_version") in ("3.1.0","3.2.0"):
         from .orbit_execution import simulate31
         return simulate31(spec,data,until,settings,cancel)
     if (

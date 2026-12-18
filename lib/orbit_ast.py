@@ -44,6 +44,8 @@ CAPABILITIES = {
 }
 VERSION = "3.0.0"
 VERSION31="3.1.0"
+VERSION32="3.2.0"
+ENGINE32="orbit/ast-v3.2-bound.1"
 ENGINE31="orbit/ast-v3.1-witness.1"
 CAPABILITIES31=dict(CAPABILITIES, types=[*CAPABILITIES["types"],"structure"],limits=dict(CAPABILITIES["limits"],period=200,history=60000),
   structure=list(KINDS),defaults=PARAMS,bounds={k:list(v) for k,v in BOUNDS.items()},schema_version=VERSION31,
@@ -126,7 +128,7 @@ def _validate(root, cadence, modern=False):
 
 
 def checked(spec):
-    if type(spec) != dict or spec.get("schema_version") not in (VERSION,VERSION31):
+    if type(spec) != dict or spec.get("schema_version") not in (VERSION,VERSION31,VERSION32):
         return legacy.checked(spec)
     if (
         set(spec)
@@ -140,7 +142,7 @@ def checked(spec):
         or spec["requires"] != REQUIRES
     ):
         raise ValueError("invalid_strategy")
-    _validate(spec["root"], spec["cadence"],spec["schema_version"]==VERSION31)
+    _validate(spec["root"], spec["cadence"],spec["schema_version"] in (VERSION31,VERSION32))
     return {"spec": json.loads(canonical(spec)), "hash": digest(spec)}
 
 
@@ -224,11 +226,13 @@ def example():
 
 def evaluator(spec, data):
     return (
-        TreeEvaluator(spec, data) if spec.get("schema_version") in (VERSION,VERSION31) else legacy.evaluator(spec, data)
+        TreeEvaluator(spec, data) if spec.get("schema_version") in (VERSION,VERSION31,VERSION32) else legacy.evaluator(spec, data)
     )
 
 
 def engine_id(spec):
+    if spec.get("schema_version")==VERSION32:
+        return ENGINE32
     if spec.get("schema_version")==VERSION31:
         return ENGINE31
     return ENGINE if spec.get("schema_version") == VERSION else legacy.engine_id(spec)
@@ -283,7 +287,8 @@ class TreeEvaluator:
         self.symbol = self.spec["symbol"]
         self.limit = epoch(data["clock"])
         self.cadence = DURATIONS[self.spec["cadence"]]
-        self.modern=spec["schema_version"]==VERSION31
+        self.bound=spec["schema_version"]==VERSION32
+        self.modern=self.bound or spec["schema_version"]==VERSION31
         self.bars = _frames(data, self.symbol, self.limit,60000 if self.modern else 1440)
         self.structures={}
         self.revision=data["provenance"]["revision"]
@@ -531,6 +536,8 @@ class TreeEvaluator:
 
         if self.modern:
             self.witness.attach(result,t)
+            if self.bound:
+                result["engine"]=ENGINE32
         return result
 
     def step(self, t):
