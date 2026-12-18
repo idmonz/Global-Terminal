@@ -18,6 +18,7 @@ import {
   type Trace,
   type Act,
 } from "./model";
+import { Recovery } from "./Recovery";
 import { Proof, Trend } from "./Home";
 import { LinkedChart } from "./Runtime";
 const comparisons = ["compare", "cross"],
@@ -438,6 +439,16 @@ function Editor({ d }: { d: Desk }) {
               </small>
               {saved && !changed && !saved.valid && <small>{saved.error}</small>}
               {issue && <button onClick={() => persist(true)}>Save as copy</button>}
+              {r.vault && <Recovery vault={r.vault} base={p.version || ""} draft={draft} disabled={busy} issue={issue} recover={(spec) => {
+                if (changed && !window.confirm("Replace unsaved edits with this separate draft?")) return;
+                deferred.current = null;
+                mark(undefined);
+                fail("Recovered locally · review before saving");
+                past([draft]);
+                future([]);
+                restore(spec);
+                select(spec.root.id);
+              }} />}
               <select
                 aria-label="Restore draft"
                 value={saved?.key || ""}

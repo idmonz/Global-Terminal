@@ -183,7 +183,7 @@ export function useRadar(account: boolean, locked: boolean, orbit = false) {
         signal: AbortSignal.any([AbortSignal.timeout(18000), ...(signal ? [signal] : [])]),
       });
       const value = await r.json();
-      if (!same()) throw Error("Session changed");
+      if (!same() || signal?.aborted) throw Error("Session changed");
       if (!r.ok) throw Error(value.code || "Unavailable");
       return value;
     },
@@ -301,7 +301,17 @@ export function useRadar(account: boolean, locked: boolean, orbit = false) {
       window.removeEventListener("pageshow", invalidate);
     };
   }, [locked, act]);
+  // Dedicated, non-exportable key for opt-in guest checkpoints. No cookie or proof in storage.
+  const vault = useCallback(async () => {
+    if (locked || account || !orbit || !proof.current || token()) throw Error("Unavailable");
+    const material = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode("orbit/recovery/v1/" + proof.current),
+    );
+    return crypto.subtle.importKey("raw", material, "AES-GCM", false, ["encrypt", "decrypt"]);
+  }, [locked, account, orbit]);
   return {
+    vault: !locked && orbit && !account ? vault : null,
     snapshot: locked ? null : snapshot,
     entry: locked ? null : entry,
     act,
