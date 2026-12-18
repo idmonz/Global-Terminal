@@ -20,6 +20,12 @@ export default function World({ d }: { d: Desk }) {
         .sort((a, b) => epoch(b.available) - epoch(a.available)),
     [data, p.t, skip],
   );
+  const regions = new Map<string, typeof events>();
+  for (const e of events) {
+    const key =
+      e.lat === null || e.lon === null ? "unlocated" : Math.floor(e.lat / 20) + "/" + Math.floor(e.lon / 20);
+    regions.set(key, [...(regions.get(key) || []), e]);
+  }
   const active = events.find((v) => v.id === p.event) || events.find((v) => v.lat !== null) || events[0];
   const id = active?.id || "";
   const choose = (event: string) => {
@@ -155,10 +161,7 @@ export default function World({ d }: { d: Desk }) {
                 <small>{l("Static proxy · no causal evidence", "고정 프록시 · 인과 근거 없음")}</small>
                 {active.related.join(", ")}
                 {symbol && (
-                  <button
-                    className="cta"
-                    onClick={() => go("Markets", { ...detached, symbol, tf: "1d" })}
-                  >
+                  <button className="cta" onClick={() => go("Markets", { ...detached, symbol, tf: "1d" })}>
                     → {symbol}
                   </button>
                 )}
@@ -197,21 +200,32 @@ export default function World({ d }: { d: Desk }) {
                       {a.strategy} ↗
                     </button>
                   ))}
-                <p>
-                  {l("No observed causal link. Procedural terrain.", "인과 근거 없음 · 절차적 지형")}
-                </p>
+                <p>{l("No observed causal link. Procedural terrain.", "인과 근거 없음 · 절차적 지형")}</p>
               </details>
               <p>
                 {s.items.filter((a) => a.enabled && a.symbol === symbol).length}{" "}
                 {l("linked strategies", "연결 전략")}
               </p>
+              <details className="line">
+                <summary>
+                  {l("Spatial groups", "공간 그룹")} · {regions.size} / 20°
+                </summary>
+                {[...regions].map(([key, group]) => (
+                  <details key={key}>
+                    <summary>
+                      {key === "unlocated" ? l("Unknown location", "위치 미상") : group[0].region} ·{" "}
+                      {group.length}
+                    </summary>
+                    {group.map((e) => (
+                      <button className="line" key={e.id} onClick={() => choose(e.id)}>
+                        {e.title}
+                      </button>
+                    ))}
+                  </details>
+                ))}
+              </details>
               {events.map((e) => (
-                <button
-                  className="line"
-                  key={e.id}
-                  aria-pressed={e.id === id}
-                  onClick={() => choose(e.id)}
-                >
+                <button className="line" key={e.id} aria-pressed={e.id === id} onClick={() => choose(e.id)}>
                   {e.available.slice(5, 10)}　 {e.region} · {e.title}
                 </button>
               ))}

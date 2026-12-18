@@ -82,6 +82,7 @@ try {
   await click("Save profile");
   await ready();
   await nav("Portfolio");
+  await p.locator(".holdings53 summary").click();
   await field("Holdings CSV", "symbol,quantity,cost,acquired\nBTCUSDT,0.02,60000,\nETHUSDT,1,,");
   await click("Preview CSV");
   await ready();
@@ -206,6 +207,7 @@ try {
   await shot("Citation");
   assert.equal(logs.find((v) => v.action === "explain")?.model, "BLOCKED_MODEL_ACCESS");
   await nav("Portfolio");
+  await p.locator(".holdings53 summary").click();
   p.once("dialog", (dlg) => dlg.accept());
   await click("Delete holdings");
   await ready();

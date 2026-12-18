@@ -43,11 +43,7 @@ function Versions({ d }: { d: Desk }) {
       {d.s.library
         .filter((v) => String(v.spec.schema_version) !== "1.0.0")
         .map((v) => (
-          <button
-            key={v.hash}
-            aria-pressed={v.hash === d.p.version}
-            onClick={() => d.go(d.p.view, pick(v))}
-          >
+          <button key={v.hash} aria-pressed={v.hash === d.p.version} onClick={() => d.go(d.p.view, pick(v))}>
             {v.spec.title} · {v.spec.symbol} · v{v.spec.version}
           </button>
         ))}
@@ -100,8 +96,7 @@ function Series({ curve, orders = [] }: { curve: Curve[]; d: Desk; orders?: Fill
         onPointerMove={(e) =>
           choose(
             Math.round(
-              ((e.clientX - e.currentTarget.getBoundingClientRect().left) /
-                e.currentTarget.clientWidth) *
+              ((e.clientX - e.currentTarget.getBoundingClientRect().left) / e.currentTarget.clientWidth) *
                 (curve.length - 1),
             ),
           )
@@ -289,9 +284,7 @@ function ExperimentLab({ d }: { d: Desk }) {
                   >
                     <option value="">Risk only</option>
                     {version.spec.cadence === "15m" && (
-                      <option value={JSON.stringify({ ...ict, symbol: p.symbol })}>
-                        ICT · {ict.title}
-                      </option>
+                      <option value={JSON.stringify({ ...ict, symbol: p.symbol })}>ICT · {ict.title}</option>
                     )}
                     {s.library
                       .filter(
@@ -314,11 +307,7 @@ function ExperimentLab({ d }: { d: Desk }) {
                   </details>
                 )}
                 {(["hold", "invalidate"] as const).map((k) => (
-                  <button
-                    key={k}
-                    aria-pressed={risk[k]}
-                    onClick={() => policy({ ...risk, [k]: !risk[k] })}
-                  >
+                  <button key={k} aria-pressed={risk[k]} onClick={() => policy({ ...risk, [k]: !risk[k] })}>
                     {k === "hold" ? "Fixed hold" : "Exit on entry FALSE"} · {risk[k] ? "ON" : "OFF"}
                   </button>
                 ))}
@@ -455,9 +444,7 @@ function ExperimentLab({ d }: { d: Desk }) {
               </div>
               <details>
                 <summary>{l("Run inputs and provenance", "실험 입력 및 출처")}</summary>
-                <pre>
-                  {JSON.stringify([records.find((v) => v.key === run.key), compareWith], null, 2)}
-                </pre>
+                <pre>{JSON.stringify([records.find((v) => v.key === run.key), compareWith], null, 2)}</pre>
               </details>
             </div>
             <div className="labtrades">
@@ -490,9 +477,7 @@ function ExperimentLab({ d }: { d: Desk }) {
                         <tr key={v.time}>
                           <td>
                             <button
-                              onClick={() =>
-                                go("Markets", { t: v.time, tf: version?.spec.cadence || "15m" })
-                              }
+                              onClick={() => go("Markets", { t: v.time, tf: version?.spec.cadence || "15m" })}
                             >
                               {stamp(v.time)} ↗
                             </button>
@@ -518,10 +503,7 @@ function ExperimentLab({ d }: { d: Desk }) {
           </>
         ) : (
           <p>
-            {l(
-              "Choose a published version and run the simulator.",
-              "저장된 버전과 실험 조건을 선택하세요.",
-            )}
+            {l("Choose a published version and run the simulator.", "저장된 버전과 실험 조건을 선택하세요.")}
           </p>
         )}
       </section>
@@ -791,8 +773,7 @@ function Positions({ d, book, select }: { d: Desk; book?: Book; select: (v: stri
   const { l, r, p, go } = d,
     act = r.act,
     [response, set] = useState<Exposure & { t: number }>();
-  const x =
-    response?.t === p.t && response.portfolio === id && response.n === book?.n ? response : undefined;
+  const x = response?.t === p.t && response.portfolio === id && response.n === book?.n ? response : undefined;
   useEffect(() => {
     let ok = true;
     const timer = setTimeout(async () => {
@@ -867,59 +848,62 @@ function Positions({ d, book, select }: { d: Desk; book?: Book; select: (v: stri
       </section>
       <section className="dock">
         <div className="stack">
-          <h2>{book ? l("Edit holdings", "보유 자산 수정") : l("Add holdings", "보유 자산 입력")}</h2>
-          <label>
-            Name
-            <input
-              aria-label="Portfolio name"
-              value={name}
-              onChange={(e) => {
-                rename(e.target.value);
-                check(undefined);
-              }}
-            />
-          </label>
-          <label>
-            CSV · SIM / USDT
-            <textarea
-              aria-label="Holdings CSV"
-              rows={5}
-              value={csv}
-              onChange={(e) => {
-                input(e.target.value);
-                check(undefined);
-              }}
-            />
-          </label>
-          <small>BTCUSDT,0.02,60000,　·　ETHUSDT,1,,</small>
-          <button
-            className="soft"
-            onClick={async () => check((await r.act("previewBook", { name, csv })) as typeof preview)}
-          >
-            Preview CSV
-          </button>
-          {preview && (
-            <>
-              <pre>{preview.book.csv}</pre>
-              <small>Local session · until erased · no broker access</small>
-              <button className="cta" onClick={submit}>
-                {l("Confirm local save", "로컬 저장 동의")}
-              </button>
-            </>
-          )}
-          {book && (
-            <div className="row wrap">
-              <button onClick={() => save("holdings", book)}>Export JSON</button>
-              <button
-                onClick={async () => {
-                  if (confirm("Delete local holdings?") && (await r.act("deleteBook", ref)))
-                    select(null);
+          <details className="holdings53">
+            <summary>
+              {book ? l("Edit holdings", "보유 자산 수정") : l("Add holdings", "보유 자산 입력")}
+            </summary>
+            <label>
+              Name
+              <input
+                aria-label="Portfolio name"
+                value={name}
+                onChange={(e) => {
+                  rename(e.target.value);
+                  check(undefined);
                 }}
-              >
-                Delete holdings
-              </button>
-            </div>
-          )}
+              />
+            </label>
+            <label>
+              CSV · SIM / USDT
+              <textarea
+                aria-label="Holdings CSV"
+                rows={5}
+                value={csv}
+                onChange={(e) => {
+                  input(e.target.value);
+                  check(undefined);
+                }}
+              />
+            </label>
+            <small>BTCUSDT,0.02,60000,　·　ETHUSDT,1,,</small>
+            <button
+              className="soft"
+              onClick={async () => check((await r.act("previewBook", { name, csv })) as typeof preview)}
+            >
+              Preview CSV
+            </button>
+            {preview && (
+              <>
+                <pre>{preview.book.csv}</pre>
+                <small>Local session · until erased · no broker access</small>
+                <button className="cta" onClick={submit}>
+                  {l("Confirm local save", "로컬 저장 동의")}
+                </button>
+              </>
+            )}
+            {book && (
+              <div className="row wrap">
+                <button onClick={() => save("holdings", book)}>Export JSON</button>
+                <button
+                  onClick={async () => {
+                    if (confirm("Delete local holdings?") && (await r.act("deleteBook", ref))) select(null);
+                  }}
+                >
+                  Delete holdings
+                </button>
+              </div>
+            )}
+          </details>
         </div>
         {book && x?.covariance && (
           <details>

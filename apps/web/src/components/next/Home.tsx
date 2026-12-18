@@ -93,9 +93,7 @@ export function Universe({ d, full = false }: { d: Desk; full?: boolean }) {
   const { data, p, go, s, l } = d,
     watch = s.research.profile?.watchlist || [];
   const assets = (
-    watch.length && !full
-      ? watch.map((x) => data.instruments.find((a) => a.symbol === x)!)
-      : data.instruments
+    watch.length && !full ? watch.map((x) => data.instruments.find((a) => a.symbol === x)!) : data.instruments
   ).filter(Boolean);
   return (
     <>
@@ -149,8 +147,8 @@ export function Proof({ d, trace }: { d: Desk; trace: Trace }) {
                 {id} · {state}
               </strong>
               <small>
-                {stamp(w.start)} → {stamp(w.end)} UTC · {l("Current", "현재")} {w.current} · {w.count}{" "}
-                matches · {w.missing} gaps
+                {stamp(w.start)} → {stamp(w.end)} UTC · {l("Current", "현재")} {w.current} · {w.count} matches
+                · {w.missing} gaps
               </small>
               {[w.a, w.b || w.match].map(
                 (ref, i) =>
@@ -178,8 +176,7 @@ export function Proof({ d, trace }: { d: Desk; trace: Trace }) {
           </div>
           {n.actual ? (
             <p>
-              {n.actual.left ?? n.actual.close} {n.expected} {n.actual.right ?? n.actual.average}{" "}
-              {n.unit}
+              {n.actual.left ?? n.actual.close} {n.expected} {n.actual.right ?? n.actual.average} {n.unit}
             </p>
           ) : (
             <p>{n.reason}</p>
@@ -281,8 +278,7 @@ function priority(d: Desk) {
     .filter((e) => epoch(e.time) <= d.p.t)
     .sort(
       (a, b) =>
-        Number(b.pinned) - Number(a.pinned) ||
-        Number(w.includes(b.symbol)) - Number(w.includes(a.symbol)),
+        Number(b.pinned) - Number(a.pinned) || Number(w.includes(b.symbol)) - Number(w.includes(a.symbol)),
     );
 }
 export function Home({ d }: { d: Desk }) {
@@ -317,6 +313,23 @@ export function Home({ d }: { d: Desk }) {
             {a.length} {l("active", "활성 전략")}　/　{s.research.experiments.length}{" "}
             {l("experiments", "실험")}　/　{s.research.notes.length} {l("notes", "기록")}
           </p>
+          {profile && (
+            <div className="row wrap">
+              <small>
+                {profile.method} / {profile.tf} · {l("Research list", "관찰 목록")}
+              </small>
+              {profile.watchlist.map((symbol) => (
+                <button key={symbol} onClick={() => go("Markets", { ...detached, symbol })}>
+                  {symbol} ↗
+                </button>
+              ))}
+            </div>
+          )}
+          <button className="long53" onClick={() => window.dispatchEvent(new CustomEvent("orbit-long"))}>
+            <em>STRATEGY RESEARCH　/　3.2</em>
+            <strong>{l("Explore 625 days", "625일 탐색")} ↗</strong>
+            <small>60,000 × 15m　·　BTC / ETH / SOL　·　SIM</small>
+          </button>
           {!first && (
             <p>
               {l(
@@ -459,10 +472,7 @@ export function Profile({ d }: { d: Desk }) {
     );
   async function update(profile: Twin | null) {
     if (await r.act("profile", { profile }))
-      go(
-        "Home",
-        profile ? { ...detached, symbol: profile.watchlist[0] || "BTCUSDT", tf: profile.tf } : {},
-      );
+      go("Home", profile ? { ...detached, symbol: profile.watchlist[0] || "BTCUSDT", tf: profile.tf } : {});
   }
   return (
     <main className="box centered stack">
@@ -490,9 +500,7 @@ export function Profile({ d }: { d: Desk }) {
             onClick={() =>
               set({
                 ...v,
-                watchlist: v.watchlist.includes(x)
-                  ? v.watchlist.filter((a) => x !== a)
-                  : [...v.watchlist, x],
+                watchlist: v.watchlist.includes(x) ? v.watchlist.filter((a) => x !== a) : [...v.watchlist, x],
               })
             }
           >
@@ -541,19 +549,14 @@ function Instance({ d, a }: { d: Desk; a: Act }) {
             <button className="soft" onClick={() => open(!show)}>
               {l("Evidence", "근거")}
             </button>
-            <button
-              onClick={() => go("Markets", { ...pick(a.version), activation: a.id, t: a.cursor! })}
-            >
+            <button onClick={() => go("Markets", { ...pick(a.version), activation: a.id, t: a.cursor! })}>
               {l("Chart", "차트")} ↗
             </button>
           </>
         )}
         {(a.lifecycle === "ARCHIVED" ? ["restart"] : [a.enabled ? "pause" : "resume", "archive"]).map(
           (op) => (
-            <button
-              key={op}
-              onClick={() => r.act("lifecycle", { id: a.id, generation: a.generation, op })}
-            >
+            <button key={op} onClick={() => r.act("lifecycle", { id: a.id, generation: a.generation, op })}>
               {l(
                 op,
                 (
@@ -577,13 +580,9 @@ export function Radar({ d }: { d: Desk }) {
     [q, filter] = useState(""),
     [sort, toggle] = useState(false);
   const items = s.items
-    .filter((v) =>
-      (v.state + v.symbol + v.strategy + v.lifecycle).toLowerCase().includes(q.toLowerCase()),
-    )
+    .filter((v) => (v.state + v.symbol + v.strategy + v.lifecycle).toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) =>
-      sort
-        ? a.symbol.localeCompare(b.symbol)
-        : Number(b.id === p.activation) - Number(a.id === p.activation),
+      sort ? a.symbol.localeCompare(b.symbol) : Number(b.id === p.activation) - Number(a.id === p.activation),
     );
   type Page = { items: EventRow[]; next: string | null; count: number; snapshot: string };
   const [read, seen] = useState("unread"),
@@ -675,9 +674,7 @@ export function Radar({ d }: { d: Desk }) {
           <Instance key={a.id} d={d} a={a} />
         ))}
         {!items.length && (
-          <p>
-            {l("Activate a published version in Studio.", "스튜디오에서 저장한 버전을 활성화하세요.")}
-          </p>
+          <p>{l("Activate a published version in Studio.", "스튜디오에서 저장한 버전을 활성화하세요.")}</p>
         )}
         {focus?.latest && (
           <div className="line">
@@ -691,8 +688,7 @@ export function Radar({ d }: { d: Desk }) {
             </div>
             <div className="row wrap">
               <em>
-                {l("Last close", "마지막 종가")}{" "}
-                {fmt(series.at(-1)?.[4] ? series.at(-1)![4] / 100 : null)}
+                {l("Last close", "마지막 종가")} {fmt(series.at(-1)?.[4] ? series.at(-1)![4] / 100 : null)}
               </em>
               <small>
                 {series.length} {l("closed candles", "확정 봉")}
@@ -789,9 +785,7 @@ export function Radar({ d }: { d: Desk }) {
           </div>
         )}
         {tab === 0 && rows.length > 0 && (
-          <button
-            onClick={() => r.act("inbox", { op: "ack", events: rows.slice(0, 10).map((v) => v.id) })}
-          >
+          <button onClick={() => r.act("inbox", { op: "ack", events: rows.slice(0, 10).map((v) => v.id) })}>
             {l("Acknowledge first", "일괄 읽음")} {Math.min(rows.length, 10)}
           </button>
         )}
