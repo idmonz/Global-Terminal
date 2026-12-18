@@ -65,6 +65,7 @@ type List = {
   runs: Summary[];
 };
 type Page = {
+  identity: string;
   source: string;
   rows: number[][];
   end: number;
@@ -135,6 +136,7 @@ export default function HistoryDesk({ d, leave, initial }: { d: Desk; leave: () 
       fork(result.branch);
       save({ ...result, key });
       pick(e);
+      if (e) inspect(e.node);
       at(e?.t || d.end);
       progress(60000);
     },
@@ -150,6 +152,14 @@ export default function HistoryDesk({ d, leave, initial }: { d: Desk; leave: () 
         const k = new URLSearchParams(location.search);
         if (k.get("run") && !initial) {
           await restore(k.get("run")!, k.get("event") || undefined);
+          if (c.signal.aborted) return;
+          const timeframe = k.get("frame") || "15m";
+          const secondary = k.get("peer") || "";
+          const cursor = Number(k.get("cursor"));
+          if (["15m", "1h", "4h", "1d"].includes(timeframe)) frame(timeframe);
+          if (symbols.includes(secondary)) compare(secondary);
+          if (Number.isSafeInteger(cursor) && cursor >= s.first && cursor <= s.end && cursor % 900 === 0)
+            at(cursor);
           view("Markets");
         }
       })
@@ -163,8 +173,10 @@ export default function HistoryDesk({ d, leave, initial }: { d: Desk; leave: () 
   }, [api, initial, restore]);
   useEffect(() => {
     const c = new AbortController();
-    const page = (name: string, b: string | null) =>
-      api("bars", { symbol: name, tf, t, branch: b }, c.signal);
+    const page = async (name: string, b: string | null) => ({
+      ...(await api("bars", { symbol: name, tf, t, branch: b }, c.signal)),
+      identity: JSON.stringify([name, tf, t, b]),
+    });
     Promise.all([page(symbol, branch), split ? page(split, null) : Promise.resolve(undefined)])
       .then(([a, b]) => {
         if (!c.signal.aborted) {
@@ -177,6 +189,16 @@ export default function HistoryDesk({ d, leave, initial }: { d: Desk; leave: () 
       });
     return () => c.abort();
   }, [api, symbol, branch, tf, t, split]);
+  useEffect(() => {
+    if (!run) return;
+    const u = new URL(location.href);
+    if (u.searchParams.get("run") !== run.key) return;
+    u.searchParams.set("frame", tf);
+    u.searchParams.set("cursor", String(t));
+    if (split) u.searchParams.set("peer", split);
+    else u.searchParams.delete("peer");
+    history.replaceState(null, "", u);
+  }, [run, split, tf, t, selected]);
   function url(key?: string, id?: string) {
     const u = new URL(location.href);
     u.search = "?mode=fixture&history=60k";
@@ -239,7 +261,11 @@ export default function HistoryDesk({ d, leave, initial }: { d: Desk; leave: () 
     p: { ...d.p, version: "", revision: null, experiment: null, t, symbol, tf },
   };
 
-  const ready = bars?.end === t && (!run || run.source === bars.source);
+  const ready =
+    bars?.end === t &&
+    bars.identity === JSON.stringify([symbol, tf, t, branch]) &&
+    (!split || peer?.identity === JSON.stringify([split, tf, t, null])) &&
+    (!run || run.source === bars.source);
   const nodes = spec ? flat(spec.root) : [];
   const current = nodes.find((n) => n.id === target) || nodes[0];
   useEffect(() => {

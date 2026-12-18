@@ -78,7 +78,7 @@ try {
   await shot("LongStudio");
   for (const symbol of ["ETHUSDT", "SOLUSDT", "BTCUSDT"]) {
     await p.getByLabel("Study symbol").selectOption(symbol);
-    for (const tf of ["4h", "1h", "15m"]) {
+    for (const tf of ["1d", "4h", "1h", "15m"]) {
       await click(tf);
       await p.locator(".plot[data-ready=true]").first().waitFor();
       await p
@@ -105,6 +105,17 @@ try {
   await p.getByLabel("Compare symbol").selectOption("ETHUSDT");
   await p.locator(".plot[data-ready=true]").nth(1).waitFor();
   await shot("LongMarkets");
+  await click("1h");
+  await p.getByText(/bars · 1h ·/).first().waitFor();
+  await p.locator(".plot[data-ready=true]").nth(1).waitFor();
+  const cursor = await p.getByLabel("History close").inputValue();
+  await p.reload();
+  await p.getByText(/bars · 1h ·/).first().waitFor();
+  await p.locator(".plot[data-ready=true]").nth(1).waitFor();
+  assert.equal(await p.getByLabel("History close").inputValue(), cursor);
+  assert.equal(await p.getByLabel("Compare symbol").inputValue(), "ETHUSDT");
+  await shot("ReopenedSplit");
+  await click("15m");
   await p.getByLabel("Compare symbol").selectOption("");
   await click("Memory");
   await p.getByLabel("Research note").fill("Inspect the selected FVG · SIM");
@@ -134,7 +145,7 @@ try {
     await shot("Mobile" + tab);
   }
   assert.equal(report.runs.length, 2);
-  assert.ok(report.restored.length >= 2);
+  assert.ok(report.restored.length >= 3);
   for (const restored of report.restored) assert.deepEqual(restored, report.runs[0]);
   assert.notEqual(report.runs[0].source, report.runs[1].source);
   assert.equal(report.runs[0].metrics.bars, 60000);
