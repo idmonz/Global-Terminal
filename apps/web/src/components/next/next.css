@@ -1,3 +1,36 @@
+.nx .long53{display:grid;gap:9px;padding:18px;text-align:left;border:1px solid var(--edge);background:linear-gradient(105deg,var(--sheet),var(--active))}
+.nx .long53 strong{font-size:21px}
+.nx .holdings53 summary{padding:12px;border:1px solid var(--edge);background:var(--active);color:var(--mint);cursor:pointer}
+.nx .holdings53 label{display:grid;margin-block:16px}
+.nx.h53 .strip53 select,.nx.h53 .work53 select{width:auto;max-width:150px}
+.nx.h53 .stage53{display:grid;grid-template-columns:minmax(0,1fr) clamp(270px,22vw,380px);gap:1px;background:var(--edge);padding:0;max-width:none}
+.nx.h53 .work53,.nx.h53 .side53{background:var(--ground);padding:20px;min-width:0}
+.nx.h53 .side53{display:flex;flex-direction:column;gap:9px;background:var(--sheet);line-height:1.5}
+.nx.h53 .side53 small{display:block;overflow-wrap:anywhere}
+.nx.h53 .side53 label{display:flex;align-items:center;justify-content:space-between}
+.nx.h53 .side53 input{width:90px}
+.nx.h53 progress,.nx.h53 textarea,.nx.h53 input[type=range]{width:100%;accent-color:var(--mint)}
+.nx.h53 .strip53{padding:9px 18px;border-bottom:1px solid var(--edge)}
+.nx.h53 .go53{background:var(--mint);color:var(--ground);font-weight:700;min-height:44px}
+.nx.h53 .route53{display:flex;gap:8px;overflow-x:auto;padding:12px 0}
+.nx.h53 .route53 button{display:grid;gap:4px;min-width:max-content;background:var(--raised);text-align:left;border-left:2px solid var(--logic)}
+.nx.h53 .route53 button[aria-pressed=true]{background:var(--active);border-left-color:var(--mint)}
+.nx.h53 .proof53,.nx.h53 .perf53{padding:12px 0;border-block:1px solid var(--edge)}
+.nx.h53 .events53{max-height:320px;overflow:auto}
+.nx.h53 .perf53 svg{display:block;max-height:150px;width:100%;background:var(--sheet)}
+.nx.h53 .charts{height:clamp(340px,54dvh,740px)}
+.nx.h53 .line{display:block;width:100%;text-align:left;overflow-wrap:anywhere;white-space:normal}
+.nx.h53 button:focus-visible{outline:2px solid var(--mint)}
+@media(max-width:820px){
+.nx.h53 .stage53{display:flex;flex-direction:column}
+.nx.h53 .work53,.nx.h53 .side53{padding:12px}
+.nx.h53 header{display:flex;flex-wrap:wrap;height:auto}
+.nx.h53 header nav{display:flex;position:static;order:3;max-width:100%;width:100%;overflow:auto}
+.nx.h53 header nav button{min-height:42px}
+.nx.h53 .charts{height:330px}
+.nx.h53 .strip53{padding:6px 10px}
+.nx.h53 .side53{padding-bottom:110px}
+}
 .nx .flow {
   display: flex;
   flex: none;

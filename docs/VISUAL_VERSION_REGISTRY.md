@@ -130,3 +130,7 @@ Run npm.cmd --prefix apps/web run visual:phasec3 with the loopback Next and Pyth
 ## ORBIT NEXT · 2026-12-15
 
 Local SIM, 87 accepted PNGs in review_workspace/phasenext51_visual. Use node apps/web/scripts/capture-next.mjs from the repository with the production build on 3475 and a free loopback 8000, setting QA_PART separately to mobile, journey and screens. See UX_04_DESIGN_REVIEW.md and ORBIT_NEXT_INTEGRATED_QA.md for actual approval limits. Concepts are outside the phase registry.
+
+## ORBIT NEXT 5.3 · local research
+
+Run npm.cmd --prefix apps/web run visual:phase53 with the isolated ICT QA pair on 3482/8052 per NEXT53_INTEGRATED_QA.md. The summary and original captures are in review_workspace/phase53_visual. The separate Visual Review contains the six-width 5.2.1 comparison and the local SIM study. Participant, hardware phone and owner approval are outstanding.

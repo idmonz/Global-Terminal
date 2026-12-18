@@ -44,12 +44,18 @@ export function Chart({
   peer,
   light,
   marker,
+  pins: supplied,
+  onPick,
+  zone,
 }: {
   d: Desk;
   rows: number[][];
   peer: number[][];
   light: boolean;
   marker: string;
+  pins?: Mark[];
+  onPick?: (time: number) => void;
+  zone?: { low: number; high: number };
 }) {
   const { version, t, revision, experiment } = d.p,
     query = d.r.query,
@@ -60,6 +66,14 @@ export function Chart({
     [linked, sync] = useState(true),
     [page, turn] = useState(0);
   const primary = useMemo(() => studies(rows), [rows]);
+  const jump = useRef(d.go);
+  useEffect(() => {
+    jump.current = d.go;
+  }, [d.go]);
+  const selectBar = useRef(onPick);
+  useEffect(() => {
+    selectBar.current = onPick;
+  }, [onPick]);
   const modern = d.version?.spec.schema_version === "3.1.0";
   useEffect(() => {
     if (!version || (!modern && !experiment)) return;
@@ -150,11 +164,29 @@ export function Chart({
             ),
           );
           const pins = new Map<number, string[]>();
-          for (const v of visible && marks?.scope === scope ? marks.events : []) {
+          for (const v of (a === rows ? supplied : []) ??
+            (visible && marks?.scope === scope ? marks.events : [])) {
             const group = pins.get(v.t) || [];
             if (v.label === "FILL") group.unshift(v.node);
             else group.push(v.node);
             pins.set(v.t, group);
+          }
+          if (a === rows) {
+            if (zone)
+              for (const level of [zone.low, zone.high])
+                series.createPriceLine({
+                  price: level / 100,
+                  color: "#59b9ac",
+                  lineWidth: 1,
+                  lineStyle: 2,
+                  axisLabelVisible: true,
+                  title: "FVG",
+                });
+            chart.subscribeClick(({ time }) => {
+              if (typeof time !== "number") return;
+              if (selectBar.current) selectBar.current(time);
+              else if (pins.has(time)) jump.current("Markets", { t: time, tf: "15m", experiment: null });
+            });
           }
           const dense = pins.size > 24;
           const history = data
@@ -207,9 +239,7 @@ export function Chart({
               if (from >= to) return;
               syncing = true;
               try {
-                o.chart
-                  .timeScale()
-                  .setVisibleRange({ from: from as UTCTimestamp, to: to as UTCTimestamp });
+                o.chart.timeScale().setVisibleRange({ from: from as UTCTimestamp, to: to as UTCTimestamp });
               } finally {
                 syncing = false;
               }
@@ -253,7 +283,7 @@ export function Chart({
       closed = true;
       release();
     };
-  }, [rows, peer, light, marker, visible, marks, scope, linked, t, average, primary]);
+  }, [rows, peer, light, marker, visible, marks, scope, linked, t, average, primary, supplied, zone]);
   const b = rows[index] || rows.at(-1);
   if (!b || err) return <p role="alert">{err ? "Renderer unavailable" : "No eligible closed bars"}</p>;
   return (

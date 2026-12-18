@@ -22,6 +22,8 @@ import Studio from "./Studio";
 import Markets from "./Markets";
 import { Lab, Memory, Copilot, Portfolio } from "./Research";
 import World from "./World";
+import HistoryDesk from "./HistoryDesk";
+import type { Spec } from "./model";
 const labels = [
   "홈",
   "시장",
@@ -47,6 +49,35 @@ const empty: Place = {
 export default function Workspace({ data, account }: { data: DeskData; account: boolean }) {
   const r = useRadar(account, false, true),
     s = r.snapshot as unknown as Snapshot | null;
+  const [long, mode] = useState<{ initial?: Spec } | null>(null);
+  useEffect(() => {
+    function open(e: Event) {
+      if (document.querySelector("[data-unsaved=true]")) {
+        const detail = (e as CustomEvent).detail;
+        window.dispatchEvent(
+          new CustomEvent("orbit-flush", {
+            detail: () => window.dispatchEvent(new CustomEvent("orbit-long", { detail })),
+          }),
+        );
+        return;
+      }
+      const u = new URL(location.href);
+      u.search = "?mode=fixture&history=60k";
+      history.pushState(null, "", u);
+      mode({ initial: (e as CustomEvent).detail || undefined });
+    }
+    function pop() {
+      mode(new URLSearchParams(location.search).get("history") === "60k" ? {} : null);
+    }
+    const timer = setTimeout(pop, 0);
+    window.addEventListener("popstate", pop);
+    window.addEventListener("orbit-long", open);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("popstate", pop);
+      window.removeEventListener("orbit-long", open);
+    };
+  }, []);
   const end = epoch(data.clock),
     start = end - 1440 * 900,
     [p, set] = useState({ ...empty, t: end }),
@@ -166,8 +197,18 @@ export default function Workspace({ data, account }: { data: DeskData; account: 
           !s?.research.experiments.some(
             (e) => e.key === p.experiment && e.version === p.version && e.revision === p.revision,
           )) ||
-        (p.revision &&
-          !s?.research.revisions.some((v) => v.key === p.revision && v.version === p.version)));
+        (p.revision && !s?.research.revisions.some((v) => v.key === p.revision && v.version === p.version)));
+  if (long && s && asset)
+    return (
+      <HistoryDesk
+        d={d!}
+        initial={long.initial}
+        leave={() => {
+          mode(null);
+          go("Home", detached, true);
+        }}
+      />
+    );
   return (
     <div className="nx" lang={ko ? "ko" : "en"} data-light={light} data-desk={p.view}>
       <header>
@@ -213,6 +254,7 @@ export default function Workspace({ data, account }: { data: DeskData; account: 
         </div>
       </header>
       <div className="bar row">
+        <button onClick={() => window.dispatchEvent(new CustomEvent("orbit-long"))}>60k ↗</button>
         {qa && <small>ICT GOLD · SIM</small>}
         {p.view !== "Home" && (
           <button aria-label="Back" onClick={() => (history.state?.orbit ? history.back() : go("Home"))}>
@@ -262,10 +304,7 @@ export default function Workspace({ data, account }: { data: DeskData; account: 
         <section className="box">
           <h1>ORBIT</h1>
           {r.error
-            ? l(
-                "Local workspace offline. Start the loopback Radar API.",
-                "로컬 연구 서버 연결을 확인하세요.",
-              )
+            ? l("Local workspace offline. Start the loopback Radar API.", "로컬 연구 서버 연결을 확인하세요.")
             : l("Opening local research…", "로컬 연구 불러오는 중…")}
           <p>SIM · {stamp(end)} UTC</p>
         </section>

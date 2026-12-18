@@ -102,9 +102,7 @@ export default function Studio({ d }: { d: Desk }) {
 }
 function Editor({ d }: { d: Desk }) {
   const { s, r, p, go, l, version } = d,
-    resume = s.research.drafts?.find(
-      (v) => v.base === (p.version || null) && v.spec.symbol === p.symbol,
-    );
+    resume = s.research.drafts?.find((v) => v.base === (p.version || null) && v.spec.symbol === p.symbol);
   const [draft, set] = useState<Spec>(
       resume?.spec || (version?.spec.schema_version.startsWith("3.") ? version.spec : initial(d)),
     ),
@@ -363,9 +361,7 @@ function Editor({ d }: { d: Desk }) {
               {frame}　 {label(pair[0])}　{x.op === "above" ? ">" : "<"}　{label(pair[1])}
             </span>
           ) : (
-            <span>
-              {x.bars ? x.bars + " × " + draft.cadence : pair.length + " " + l("branches", "분기")}
-            </span>
+            <span>{x.bars ? x.bars + " × " + draft.cadence : pair.length + " " + l("branches", "분기")}</span>
           )}
           <small className="push">{x.id}</small>
         </button>
@@ -385,11 +381,7 @@ function Editor({ d }: { d: Desk }) {
     <div className="stack">
       <label>
         {l("Block library", "블록 라이브러리")}
-        <input
-          placeholder={l("Search…", "검색…")}
-          value={filter}
-          onChange={(e) => find(e.target.value)}
-        />
+        <input placeholder={l("Search…", "검색…")} value={filter} onChange={(e) => find(e.target.value)} />
       </label>
       {cap.types
         .filter((t) => !scalar.includes(t) && t.includes(filter.toLowerCase()))
@@ -397,9 +389,7 @@ function Editor({ d }: { d: Desk }) {
           <button className="line" key={t} onClick={() => add(t)}>
             <Plus />
             {t.toUpperCase()}
-            <small className="push">
-              {comparisons.includes(t) ? l("Add", "추가") : l("Wrap", "감싸기")}
-            </small>
+            <small className="push">{comparisons.includes(t) ? l("Add", "추가") : l("Wrap", "감싸기")}</small>
           </button>
         ))}
       <small>OI / Funding · BLOCKED_RIGHTS</small>
@@ -424,9 +414,7 @@ function Editor({ d }: { d: Desk }) {
               ICT-MTF · 3.1
             </button>
             {!modern && (
-              <button onClick={() => edit({ ...draft, schema_version: "3.1.0" })}>
-                Upgrade draft → 3.1
-              </button>
+              <button onClick={() => edit({ ...draft, schema_version: "3.1.0" })}>Upgrade draft → 3.1</button>
             )}
             <div className="draftbar stack">
               <div className="row wrap">
@@ -468,9 +456,7 @@ function Editor({ d }: { d: Desk }) {
               >
                 <option value="">Restore…</option>
                 {[
-                  ...s.research.drafts.filter(
-                    (v) => v.base === (p.version || null) && v.key !== saved?.key,
-                  ),
+                  ...s.research.drafts.filter((v) => v.base === (p.version || null) && v.key !== saved?.key),
                   ...(saved ? [saved] : []),
                 ].map((v) => (
                   <option key={v.key} value={v.key}>
@@ -585,6 +571,29 @@ function Editor({ d }: { d: Desk }) {
         </div>
         {problem && <p role="alert">{problem}</p>}
         <div className="row wrap pad">
+          <button onClick={() => window.dispatchEvent(new CustomEvent("orbit-long", { detail: draft }))}>
+            60k Studio ↗
+          </button>
+          {mode === "Graph" && (
+            <button
+              onClick={() => {
+                const graph = document.querySelector<HTMLElement>(".tree.graph");
+                const diagram = graph?.querySelector<HTMLElement>(".flow");
+                if (graph && diagram)
+                  scale(
+                    Math.max(
+                      25,
+                      Math.min(
+                        100,
+                        Math.floor((zoom * (graph.clientWidth - 60)) / diagram.getBoundingClientRect().width),
+                      ),
+                    ),
+                  );
+              }}
+            >
+              Fit graph
+            </button>
+          )}
           {["Tree", "Graph", "Chart"].map((v) => (
             <button key={v} aria-pressed={mode === v} onClick={() => view(v)}>
               {v}
@@ -604,7 +613,11 @@ function Editor({ d }: { d: Desk }) {
           </div>
         ) : (
           <div className={"tree " + (mode === "Graph" ? "graph" : "")} style={{ fontSize: zoom + "%" }}>
-            {mode === "Graph" ? diagram(draft.root) : branch(draft.root)}
+            {mode === "Graph" ? (
+              <div style={{ zoom: zoom / 100, fontSize: 14 }}>{diagram(draft.root)}</div>
+            ) : (
+              branch(draft.root)
+            )}
             <button hidden={mode === "Graph"} className="soft" onClick={() => add("compare")}>
               ＋ {l("Add condition", "조건 추가")}
             </button>
@@ -618,9 +631,7 @@ function Editor({ d }: { d: Desk }) {
           <summary>JSON · {l("Review and import", "검토 및 가져오기")}</summary>
           <textarea aria-label="JSON" rows={7} value={json} onChange={(e) => code(e.target.value)} />
           <button
-            onClick={() =>
-              save(draft.strategy_id, live?.spec || valid?.spec || { ...draft, version: next })
-            }
+            onClick={() => save(draft.strategy_id, live?.spec || valid?.spec || { ...draft, version: next })}
           >
             {l("Export", "내보내기")}
           </button>
@@ -662,13 +673,7 @@ function Editor({ d }: { d: Desk }) {
               </label>
               <label>
                 TTL
-                <input
-                  type="number"
-                  min={1}
-                  max={96}
-                  value={ttl}
-                  onChange={(e) => expire(+e.target.value)}
-                />
+                <input type="number" min={1} max={96} value={ttl} onChange={(e) => expire(+e.target.value)} />
               </label>
               <label>
                 {l("Cooldown", "대기 봉")}
@@ -713,11 +718,7 @@ function Editor({ d }: { d: Desk }) {
           <button aria-label="Up" disabled={i <= 0} onClick={() => reorder(-1)}>
             <ArrowUp />
           </button>
-          <button
-            aria-label="Down"
-            disabled={i < 0 || i >= siblings.length - 1}
-            onClick={() => reorder(1)}
-          >
+          <button aria-label="Down" disabled={i < 0 || i >= siblings.length - 1} onClick={() => reorder(1)}>
             <ArrowDown />
           </button>
           <button
