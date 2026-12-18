@@ -21,6 +21,8 @@ def registry(engine, hourly, ttl):
         last=t
         # Never use the range of a candle which began before a late gap was knowable.
         for zid,(z,touched,known) in list(active.items()):
+            if z["available_at"]>t-900:
+                continue
             up=z["side"]=="UP"
             known=max(known,b.available_at)
             expired=t-z["time"]>ttl*900
@@ -31,7 +33,7 @@ def registry(engine, hourly, ttl):
                 del active[zid]
             else:
                 active[zid]=(z,touched or touch,known)
-            if not (touch or expired) or known>t or z["available_at"]>t-900:
+            if not (touch or expired) or known>t:
                 continue
             kind="EXPIRED" if expired else "INVALIDATED" if full else "RETEST" if returned else "TOUCH"
             out.setdefault(t,[]).append(dict(z, kind=kind, origin=z["time"], time=t, confirmation=t,
