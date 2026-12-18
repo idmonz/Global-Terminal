@@ -45,6 +45,7 @@ FIELDS = {
 
 
 FIELDS.update(orbit_research.FIELDS)
+FIELDS["history53"]={"op","params"}
 
 
 def parse(raw):
@@ -73,6 +74,9 @@ def parse(raw):
 
 def dispatch(store, owner, body, registered, cancel):
     action = body["action"]
+    if action == "history53":
+        from .orbit_history_api import history
+        return history(store,owner,body["op"],body["params"],cancel)
     if action in orbit_research.FIELDS:
         return orbit_research.dispatch(store, owner, body, cancel)
     if action == "lifecycle":

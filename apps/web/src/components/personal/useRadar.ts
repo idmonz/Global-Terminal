@@ -158,6 +158,7 @@ export function useRadar(account: boolean, locked: boolean, orbit = false) {
         locked ||
         !orbit ||
         ![
+          "history53",
           "saveDraft",
           "discardDraft",
           "overlay",

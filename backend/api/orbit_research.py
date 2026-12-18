@@ -43,6 +43,9 @@ FIELDS = {
 }
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS orbit_history53(
+ owner TEXT NOT NULL, key TEXT NOT NULL, kind TEXT NOT NULL, body BLOB NOT NULL,
+ PRIMARY KEY(owner,key));
 CREATE TABLE IF NOT EXISTS orbit_personal(
  owner TEXT NOT NULL,kind TEXT NOT NULL,key TEXT NOT NULL,n INTEGER NOT NULL,body BLOB NOT NULL,
  PRIMARY KEY(owner,kind,key));
@@ -75,14 +78,14 @@ def guard_erase(db, owner):
     if db.execute(
         "SELECT EXISTS(SELECT 1 FROM orbit_note WHERE owner=?) OR "
         "EXISTS(SELECT 1 FROM orbit_record WHERE owner=?) OR "
-        "EXISTS(SELECT 1 FROM orbit_personal WHERE owner=? AND kind='draft')",
-        (owner, owner, owner),
+        "EXISTS(SELECT 1 FROM orbit_personal WHERE owner=? AND kind='draft') OR EXISTS(SELECT 1 FROM orbit_history53 WHERE owner=?)",
+        (owner, owner, owner, owner),
     ).fetchone()[0]:
         raise RadarError("linked_records", 409)
 
 
 def erase(db, owner):
-    for table in ("orbit_profile", "orbit_note", "orbit_record", "orbit_personal"):
+    for table in ("orbit_profile", "orbit_note", "orbit_record", "orbit_personal", "orbit_history53"):
         db.execute(f"DELETE FROM {table} WHERE owner=?", (owner,))
 
 

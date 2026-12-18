@@ -83,6 +83,7 @@ def revise(data, symbol, edits, known_at):
         or not 1 <= len(edits) <= 16
     ):
         raise ValueError("invalid_revision")
+    extended=data.get("seed")=="orbit-long-v1"
     result = deepcopy(data)
     series = result["instruments"][symbol]["series"]
     native = {r[0]: r for r in series[NATIVE]}
@@ -95,7 +96,7 @@ def revise(data, symbol, edits, known_at):
         ):
             raise ValueError("invalid_edit")
         t, c = e["time"], e["close"]
-        if not prev < t <= end or t % 900 or t <= end - 1440 * 900 or not 0 < c < 2**53:
+        if not prev < t <= end or t % 900 or t <= end - (60000 if extended else 1440) * 900 or not 0 < c < 2**53:
             raise ValueError("invalid_edit")
         prev = t
         if "open" in e:
@@ -121,6 +122,9 @@ def revise(data, symbol, edits, known_at):
         subset = [bar for bar in bars if ((bar.close_time - 1) // step + 1) * step in bucket]
         changed = [list(astuple(b)[:6]) for b in aggregate(subset, tf, end)]
         series[tf] = sorted(keep + changed)
+    if extended:
+        width=result["partitions"]["width"]
+        result["partitions"]["sha256"]=[digest(raw[i:i+width]) for i in range(0,len(raw),width)]
     result["revision"] = {
         "parent": parent,
         "known_at": known_at,

@@ -99,6 +99,16 @@ def risk_decision(account, policy, mark, basis, when):
 
 
 def simulate31(spec,data,until,settings,cancel):
+    stream=stream_execution(spec,data,until,settings,cancel)
+    try:
+        while True:
+            next(stream)
+    except StopIteration as done:
+        return done.value
+
+
+def stream_execution(spec,data,until,settings,cancel):
+    """Yield each canonical decision once. Exhaustion returns the exact normal ledger."""
     execution=execution_spec(spec,settings)
     def check():
         if cancel and cancel():
@@ -240,6 +250,7 @@ def simulate31(spec,data,until,settings,cancel):
                                risk_id=digest([pid,execution["risk"]]),policy_hash=policy["execution_hash"],
                                risk_state=risk_state,entry_state=state,exit_state=exit_state)
             ledger.append(pending)
+        yield t,decision,hashes[-1],curve[-1]
     pivot=(split-engine.start)//step+1
     check()
     return dict(policy,id=digest(policy),trace_hash=digest(hashes),
