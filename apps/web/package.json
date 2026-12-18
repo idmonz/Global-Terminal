@@ -8,7 +8,15 @@
         "start": "next start",
         "postinstall": "patch-package",
         "lint": "eslint",
-        "test": "node scripts/validate-fixtures.mjs && node scripts/validate-runtime-ui.mjs",
+        "test": "node scripts/validate-fixtures.mjs && node scripts/validate-runtime-ui.mjs && npm run test:c1 && npm run test:c2 && npm run test:c3 && npm run test:next",
+        "test:next": "node --test scripts/test-next52.mjs",
+        "visual:next52": "node scripts/capture-next52.mjs",
+        "test:c2": "node --test scripts/test-c2.mjs",
+        "test:c1": "node --test scripts/test-c1.mjs",
+        "test:c3": "node --test scripts/test-c3.mjs",
+        "visual:phasec3": "node scripts/capture-phasec3.mjs",
+        "visual:phasec2": "node scripts/capture-phasec2.mjs",
+        "visual:phasec1": "node scripts/capture-phasec1.mjs",
         "test:runtime-api": "node scripts/validate-runtime-api-smoke.mjs",
         "visual:phase5h": "node scripts/capture-phase5h.mjs",
         "visual:phase5i": "node scripts/capture-phase5i.mjs",
@@ -48,6 +56,7 @@
         "visual:verify:phase6o": "node scripts/verify-phase6o-visual-summary.mjs",
         "visual:phase6p": "node scripts/capture-phase6p.mjs",
         "visual:verify:phase6p": "node scripts/verify-phase6p-visual-summary.mjs",
+        "visual:phase53": "node scripts/capture-phase53.mjs",
         "visual:phase6q": "node scripts/capture-phase6q.mjs",
         "visual:verify:phase6q": "node scripts/verify-phase6q-visual-summary.mjs",
         "visual:phase6q:world-map-v2": "node scripts/capture-phase6q-world-map-v2.mjs",
@@ -59,16 +68,16 @@
         "leaflet": "^1.9.4",
         "lightweight-charts": "^5.2.0",
         "lucide-react": "^1.23.0",
-        "next": "16.2.12",
-        "react": "19.2.4",
-        "react-dom": "19.2.4",
-        "supercluster": "^8.0.1"
+        "next": "16.5.1",
+        "react": "19.2.9",
+        "react-dom": "19.2.9",
+        "supercluster": "^8.0.1",
+        "three": "0.180.0"
     },
     "overrides": {
-        "brace-expansion": "5.0.8",
+        "brace-expansion": "5.1.4",
         "next": {
-            "postcss": "8.5.23",
-            "sharp": "0.35.3"
+            "postcss": "8.5.35"
         }
     },
     "devDependencies": {
@@ -77,8 +86,9 @@
         "@types/react": "^19",
         "@types/react-dom": "^19",
         "@types/supercluster": "^7.1.3",
+        "@types/three": "0.180.0",
         "eslint": "^9.39.5",
-        "eslint-config-next": "16.2.12",
+        "eslint-config-next": "16.5.1",
         "minimatch": "3.1.5",
         "patch-package": "8.0.1",
         "playwright-core": "^1.61.0",

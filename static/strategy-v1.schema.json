@@ -1,0 +1,174 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "strategy_id",
+    "version",
+    "symbol",
+    "venue",
+    "intervals",
+    "requires",
+    "dataset",
+    "mode",
+    "parameters",
+    "warmup",
+    "expiry_bars",
+    "invalidation",
+    "unknown",
+    "graph"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "strategy_id": {
+      "const": "orbit-ema"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 12
+    },
+    "symbol": {
+      "enum": [
+        "BTCUSDT",
+        "ETHUSDT",
+        "SOLUSDT"
+      ]
+    },
+    "venue": {
+      "const": "SIM"
+    },
+    "intervals": {
+      "const": [
+        "4h",
+        "15m"
+      ]
+    },
+    "requires": {
+      "const": [
+        "closed",
+        "OHLCV"
+      ]
+    },
+    "dataset": {
+      "const": "292d5d9326bf2ff4c7131ffa612eca75b4ee31bf85c7b274e84d39c34e830fea"
+    },
+    "mode": {
+      "const": "research-only"
+    },
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bias",
+        "trigger"
+      ],
+      "properties": {
+        "bias": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 20
+        },
+        "trigger": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 20
+        }
+      }
+    },
+    "warmup": {
+      "const": "3N+1"
+    },
+    "expiry_bars": {
+      "const": 1
+    },
+    "invalidation": {
+      "const": "next-close"
+    },
+    "unknown": {
+      "const": "block"
+    },
+    "graph": {
+      "const": {
+        "root": "ALL",
+        "refs": [
+          "bias",
+          "trigger"
+        ],
+        "nodes": [
+          {
+            "id": "bias",
+            "tf": "4h",
+            "input": "close",
+            "op": "above",
+            "indicator": "EMA",
+            "unit": "ticks"
+          },
+          {
+            "id": "trigger",
+            "tf": "15m",
+            "input": "close",
+            "op": "crosses-above",
+            "indicator": "EMA",
+            "unit": "ticks"
+          }
+        ]
+      }
+    }
+  },
+  "examples": [
+    {
+      "schema_version": "1.0.0",
+      "strategy_id": "orbit-ema",
+      "version": 1,
+      "symbol": "BTCUSDT",
+      "venue": "SIM",
+      "intervals": [
+        "4h",
+        "15m"
+      ],
+      "requires": [
+        "closed",
+        "OHLCV"
+      ],
+      "dataset": "292d5d9326bf2ff4c7131ffa612eca75b4ee31bf85c7b274e84d39c34e830fea",
+      "mode": "research-only",
+      "parameters": {
+        "bias": 8,
+        "trigger": 12
+      },
+      "warmup": "3N+1",
+      "expiry_bars": 1,
+      "invalidation": "next-close",
+      "unknown": "block",
+      "graph": {
+        "root": "ALL",
+        "refs": [
+          "bias",
+          "trigger"
+        ],
+        "nodes": [
+          {
+            "id": "bias",
+            "tf": "4h",
+            "input": "close",
+            "op": "above",
+            "indicator": "EMA",
+            "unit": "ticks"
+          },
+          {
+            "id": "trigger",
+            "tf": "15m",
+            "input": "close",
+            "op": "crosses-above",
+            "indicator": "EMA",
+            "unit": "ticks"
+          }
+        ]
+      }
+    }
+  ]
+}

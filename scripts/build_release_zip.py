@@ -16,6 +16,7 @@ MANIFEST_NAME = "release_manifest.json"
 
 INCLUDE_ROOTS = [
     "AGENTS.md",
+    "NEXT_EXECUTION_PLAN.md",
     ".agents",
     ".github",
     ".gitignore",
@@ -55,6 +56,7 @@ EXCLUDED_PARTS = {
 }
 
 EXCLUDED_SUFFIXES = {
+    ".tsbuildinfo",
     ".pyc",
     ".pyo",
     ".log",
@@ -70,7 +72,7 @@ EXCLUDED_SUFFIXES = {
     ".pth",
     ".safetensors",
 }
-EXCLUDED_NAMES = {".env", "secrets.toml", "provider_probe_results.json"}
+EXCLUDED_NAMES = {"next-env.d.ts", ".env", "secrets.toml", "provider_probe_results.json"}
 EXCLUDED_NAME_TOKENS = {
     "OpenBB-develop",
     "worldmonitor-main",

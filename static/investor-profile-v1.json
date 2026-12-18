@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "universe": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "AAPL",
+    "NVDA",
+    "SPY",
+    "QQQ",
+    "MSFT",
+    "TSLA",
+    "JNJ",
+    "TTE",
+    "TMUS",
+    "USO"
+  ],
+  "enums": {
+    "interval": [
+      "15m",
+      "1h",
+      "4h",
+      "1d"
+    ],
+    "market": [
+      "crypto",
+      "equity",
+      "etf"
+    ],
+    "method": [
+      "Price action",
+      "Momentum",
+      "Macro events"
+    ],
+    "density": [
+      "Focus",
+      "Pro"
+    ],
+    "theme": [
+      "light",
+      "dark"
+    ]
+  },
+  "booleans": [
+    "digest",
+    "onboarded"
+  ],
+  "valid": {
+    "version": 1,
+    "market": "crypto",
+    "assets": [
+      "BTCUSDT"
+    ],
+    "interval": "4h",
+    "method": "Momentum",
+    "digest": true,
+    "density": "Focus",
+    "theme": "dark",
+    "onboarded": true
+  },
+  "invalid": [
+    {
+      "version": true
+    },
+    {
+      "assets": [
+        "XYZ"
+      ]
+    },
+    {
+      "assets": [
+        "AAPL",
+        "AAPL"
+      ]
+    },
+    {
+      "market": 5
+    },
+    {
+      "interval": "7h"
+    },
+    {
+      "method": "<script>"
+    },
+    {
+      "theme": "Dark"
+    },
+    {
+      "digest": 1
+    },
+    {
+      "tenant_id": "invalid"
+    },
+    {
+      "assets": []
+    },
+    {
+      "onboarded": null
+    }
+  ]
+}

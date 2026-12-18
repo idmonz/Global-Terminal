@@ -29,6 +29,7 @@ interface ChartPoint {
 }
 
 interface ChartModel {
+  markers: number[];
   chartType: string;
   series: SeriesModel[];
   normalizedAxis: boolean;
@@ -206,6 +207,12 @@ function createFinanceChart(lightweightCharts: LightweightChartsModule, containe
       priceLineVisible: false,
     });
     candles.setData(model.candles);
+    if (model.markers.length) {
+      lightweightCharts.createSeriesMarkers(
+        candles as Parameters<typeof lightweightCharts.createSeriesMarkers>[0],
+        model.markers.map(time => ({ time: time as import("lightweight-charts").UTCTimestamp, position: "aboveBar", shape: "circle", color: "#eabf77" })),
+      );
+    }
     model.series.slice(1).forEach((series, index) => {
       const overlay = chart.addSeries(lightweightCharts.LineSeries, {
         color: series.color,
@@ -303,6 +310,7 @@ function buildChartModel(chart: Row): ChartModel {
 
   return {
     chartType,
+    markers: asRecordArray(chart.markers).map(x=>timeLabel(text(x.time,""))).filter((t): t is number=>t!==null && candles.some(c=>c.time===t)),
     series,
     normalizedAxis,
     intraday,
