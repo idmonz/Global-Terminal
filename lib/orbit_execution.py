@@ -164,6 +164,11 @@ def simulate31(spec,data,until,settings,cancel):
             pending=None
         decision=engine.step(t)
         other=exit_engine.step(t) if exit_engine else None
+        if isolated and opened and opened.get("zone_id") and other:
+            root=settings["exit_spec"]["root"]
+            if root.get("kind")=="INVALIDATED" and root["type"]=="structure" and other["state"]=="TRUE":
+                if not any(z["zone_id"]==opened["zone_id"] for z in other["trace"][0]["actual"]["matches"]):
+                    other=dict(other,state="FALSE",position_filter=opened["zone_id"])
         hashes.append(digest(decision))
         exit_hashes.append(digest(other) if other else None)
         state=decision["state"]
@@ -227,7 +232,10 @@ def simulate31(spec,data,until,settings,cancel):
             pending=_candidate(t,step,trigger,account,hashes[-1],exit_hashes[-1])
             if isolated:
                 pid=opened["position_id"] if opened else digest([source,engine.version,policy["execution_hash"],t])
-                pending.update(position_id=pid,decision_time=t,candidate_fill_time=t,
+                captures=[v for v in decision.get("bindings",{}).values() if v["matched"]]
+                binding=opened["binding"] if opened else captures[-1] if captures else None
+                pending.update(binding=binding,zone_id=binding["zone_id"] if binding else None,
+                               position_id=pid,decision_time=t,candidate_fill_time=t,
                                decision_available_at=max(t,data.get("revision",{}).get("known_at",t)),
                                risk_id=digest([pid,execution["risk"]]),policy_hash=policy["execution_hash"],
                                risk_state=risk_state,entry_state=state,exit_state=exit_state)

@@ -52,6 +52,10 @@ CAPABILITIES31=dict(CAPABILITIES, types=[*CAPABILITIES["types"],"structure"],lim
   policies={"clock":"UTC 24x7","displacement":"SMA of prior true ranges, integer bps","retest":"15m against latest active 1h FVG","cooldown":"source bars between CHOCH","min_gap":"pivot center to break"})
 
 
+CAPABILITIES32=dict(CAPABILITIES31, schema_version=VERSION32,
+                    policies=dict(CAPABILITIES31["policies"],retest="captured 1h FVG in left sequence"))
+
+
 def _integer(v, lo, hi):
     return type(v) is int and lo <= v <= hi
 
@@ -447,6 +451,7 @@ class TreeEvaluator:
         return _truth(matched)
 
     def _advance(self, t):
+        bindings = {}
         trace = []
         nodes = []
         states = {}
@@ -489,6 +494,13 @@ class TreeEvaluator:
                     state = legacy.negate(child_states[0])
                 else:
                     started = self.windows.get(key) if kind == "sequence" else None
+                    if self.bound and kind=="sequence" and started is not None and node["children"][1].get("kind")=="RETEST":
+                        from .orbit_lineage import bind_sequence
+                        link=bind_sequence(self.antecedents[key],dependencies[ids[1]][0])
+                        if link and t-started<=node["bars"]*self.cadence:
+                            bindings[key]=link
+                            if not link["matched"]:
+                                child_states[1]="FALSE"
                     state = self._temporal(node, child_states, t)
                     if kind == "sequence":
                         if state == "TRUE":
@@ -537,7 +549,7 @@ class TreeEvaluator:
         if self.modern:
             self.witness.attach(result,t)
             if self.bound:
-                result["engine"]=ENGINE32
+                result.update(engine=ENGINE32,bindings=bindings)
         return result
 
     def step(self, t):

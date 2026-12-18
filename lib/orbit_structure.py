@@ -287,8 +287,16 @@ def structure_leaf(engine,node,t):
         index=("zone",key)
         if index not in cache:
             structure_index(cache,engine.bars,hourly)
-            cache[index]=zone_index(engine.bars["15m"],cache[_key(hourly)],node["ttl"])
-        events=cache[index].get(end,{})
+            if engine.bound:
+                from .orbit_lineage import registry
+                cache[index]=registry(engine,cache[_key(hourly)],node["ttl"])
+            else:
+                cache[index]=zone_index(engine.bars["15m"],cache[_key(hourly)],node["ttl"])
+        if engine.bound:
+            matches=[z for z in cache[index].get(end,[]) if z["kind"]==kind and z["side"]==side]
+            events={(kind,side):matches[-1]} if matches else {}
+        else:
+            events=cache[index].get(end,{})
     if kind=="DISPLACEMENT":
         prior=cache[key].get(end-step)
         ready=bool(prior and prior[3]==node["period"] and events.get((kind,side),False) is not None)
@@ -301,6 +309,12 @@ def structure_leaf(engine,node,t):
     # Evidence for an HTF event is a single pulse at first eligible evaluation.
     match=bool(event and (kind=="BIAS" or t-engine.cadence<available))
     actual={"close":bar.close,"event":event}
+    if engine.bound:
+        if kind in ("RETEST","INVALIDATED"):
+            actual["matches"]=matches
+        elif event:
+            from .orbit_lineage import identify
+            actual["event"]=identify(engine,event,tf)
     if kind=="CHOCH" and ("COOLDOWN",side) in events:
         actual["suppressed"]=events["COOLDOWN",side]
     leaf.update(state="TRUE" if match else "FALSE",actual=actual,observed_at=iso(bar.observed_at),
