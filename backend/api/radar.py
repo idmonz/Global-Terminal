@@ -45,6 +45,7 @@ FIELDS = {
 
 
 FIELDS.update(orbit_research.FIELDS)
+FIELDS["quant54"]={"op","params"}
 FIELDS["history53"]={"op","params"}
 
 
@@ -74,6 +75,9 @@ def parse(raw):
 
 def dispatch(store, owner, body, registered, cancel):
     action = body["action"]
+    if action == "quant54":
+        from .orbit_quant_api import quant
+        return quant(store, owner, body["op"], body["params"], cancel)
     if action == "history53":
         from .orbit_history_api import history
         return history(store,owner,body["op"],body["params"],cancel)
