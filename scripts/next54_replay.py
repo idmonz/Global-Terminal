@@ -32,7 +32,10 @@ def run(folder, symbol):
         count = [431, 1203, 4621, 3907, 4800][job["revision"] % 5]
         job = req("advance", job=job["key"], count=count, revision=job["revision"])
     print("checkpointed", symbol, perf_counter() - start, job["metrics"], flush=True)
-    engine = Experiment(contract(s), feed_for(symbol, "60000", ()))
+    data = feed_for(symbol, "60000", ())
+    assert data["source"] == job["source"] and job["version"] == contract(s)["version"]
+    print("identity", symbol, job["source"], job["version"], flush=True)
+    engine = Experiment(contract(s), data)
     points = {}
     for i in range(engine.total):
         row = engine.tick()
