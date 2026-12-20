@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState, useEffect, useRef } from "react";
-import { Orbit, Search, Sun, Moon, UserCircle, AudioLines, Undo2, X } from "lucide-react";
+import { Orbit, Search, Sun, Moon, UserCircle, AudioLines, Undo2, X, ArrowUpRight } from "lucide-react";
 import type { DeskData } from "@/lib/personal";
 import { useRadar } from "../personal/useRadar";
 import {
@@ -246,6 +246,7 @@ export default function Workspace({ data, account }: { data: DeskData; account: 
             {light ? <Moon /> : <Sun />}
           </button>
           <button
+            aria-label="Language"
             onClick={() => {
               lang(!ko);
               localStorage.setItem("orbit.ko", ko ? "0" : "1");
@@ -264,9 +265,9 @@ export default function Workspace({ data, account }: { data: DeskData; account: 
       {!(lens && p.view === "Markets") && (
         <div className="bar row">
           <a className="q54link" href="?mode=fixture&research=4">
-            {l("Formula Studio", "수식 스튜디오")} ↗
+            {l("Formula Studio", "수식 스튜디오")} <ArrowUpRight />
           </a>
-          <button onClick={() => window.dispatchEvent(new CustomEvent("orbit-long"))}>60k ↗</button>
+          <button onClick={() => window.dispatchEvent(new CustomEvent("orbit-long"))}>60k <ArrowUpRight /></button>
           {qa && <small>ICT GOLD · SIM</small>}
           {p.view !== "Home" && (
             <button aria-label="Back" onClick={() => (history.state?.orbit ? history.back() : go("Home"))}>

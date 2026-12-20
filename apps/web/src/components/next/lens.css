@@ -663,3 +663,34 @@
   width: 98px;
   flex: none;
 }
+
+/* Readable source state and actionable error view; keep analysis surface dense. */
+.fi55 .fi-asof { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.fi55 .fi-empty {
+  max-width: 580px;
+  margin-inline: auto;
+  padding: clamp(24px, 6vw, 64px);
+}
+.fi55 .fi-empty a { display: inline-flex; margin: 8px 12px 8px 0; min-height: 44px; align-items: center; }
+.fi55 .fi-symbol > :last-child { font-variant-numeric: tabular-nums; }
+.fi55 .fi-spark, .nx .fi-spark { display: block; }
+.fi55 .fi-tooltip { align-items: baseline; }
+@media (max-width: 960px) {
+  .fi55 .fi-tools > .fi-layout-action { display: inline-flex; }
+  .fi55 .fi-asof { flex-basis: 100%; }
+  .fi55 .fi-tools > a { margin-left: auto; min-height: 40px; display: inline-flex; align-items: center; }
+}
+.fi55 .fi-time-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+.fi55 .fi-time-actions > button { border-color: var(--line); }
+.fi55 .fi-time-actions > .fi-asof { flex: 1 1 145px; text-align: center; }
+@media (max-width: 960px) {
+  .fi55 .fi-time-actions { flex-basis: 100%; }
+  .fi55 .fi-time-actions button svg { display: block; }
+}

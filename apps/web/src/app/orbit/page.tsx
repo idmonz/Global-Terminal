@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { personalData } from "@/lib/personal-data";
 import Workspace from "@/components/next/Workspace";
 import "@/components/next/next.css";
+import "@/components/next/home-tokens.css";
 export const metadata = { title: "ORBIT · Personal research", robots: { index: false } };
 export default async function Page({
   searchParams,

@@ -18,6 +18,7 @@ import {
   stamp,
   save,
   tf,
+  unit,
   pick,
   type Desk,
   type Act,
@@ -26,6 +27,7 @@ import {
   type Profile as Twin,
 } from "./model";
 import { LinkedChart } from "./Runtime";
+import { sparkWindow } from "./visual-series";
 export function Orb() {
   const gradient = useId();
   return (
@@ -55,38 +57,32 @@ export function Trend({
   values,
   large = false,
   reverse = false,
+  description,
+  gapSeconds,
+  times,
 }: {
   values: number[];
   large?: boolean;
   reverse?: boolean;
+  description?: string;
+  gapSeconds?: number;
+  times?: number[];
 }) {
-  const lo = Math.min(...values),
-    hi = Math.max(...values);
-  if (!values.length) return <>—</>;
-  const line = values
-    .map((n, i) =>
-      [
-        ((i * 400) / Math.max(1, values.length - 1)).toFixed(2),
-        ((reverse ? 1 : 97) + ((reverse ? 96 : -96) * (n - lo)) / (hi - lo || 1)).toFixed(2),
-      ].join(","),
-    )
-    .join(" ");
+  if (!values.length) return <span aria-label="No observations">—</span>;
+  const points = values.map((c, i) => ({ t: times?.[i] ?? i, c }));
+  const window = sparkWindow(points, gapSeconds ?? 1, 400, 100, reverse);
+  if (!window.count) return <span aria-label="No valid observations">—</span>;
   return (
     <svg
       className={large ? "trend" : "micro"}
       role="img"
-      aria-label={fmt(lo) + " — " + fmt(hi)}
+      aria-label={description || fmt(window.min) + " — " + fmt(window.max)}
       viewBox="0 0 400 100"
       preserveAspectRatio="none"
     >
-      <polygon points={"0,100 " + line + " 400,100"} fill="currentColor" opacity=".08" />
-      <polyline
-        stroke="currentColor"
-        strokeWidth="1.6"
-        vectorEffect="non-scaling-stroke"
-        fill="none"
-        points={line}
-      />
+      {description && <title>{description}</title>}
+      <path d={window.path} stroke="currentColor" strokeWidth="1.6"
+        vectorEffect="non-scaling-stroke" fill="none" />
     </svg>
   );
 }
@@ -100,13 +96,23 @@ export function Universe({ d, full = false }: { d: Desk; full?: boolean }) {
     <>
       <div className="row">
         <h2>{!full && watch.length ? l("Watchlist", "관심 종목") : l("Universe", "전체 종목")}</h2>
-        <small className="push">{l("Δ last bar", "직전 봉 대비")}</small>
+        <small className="push">{l("Δ last completed bar", "직전 확정 봉 대비")}</small>
       </div>
+      <small className="quote-caption">{l("Up to 40 bars · independent scales · SIM", "최대 40개 봉 · 종목별 독립 눈금 · 모의 데이터")}
+        {p.revision && " · " + l("Original snapshot", "정정 전 원본")}</small>
       {assets.slice(0, full ? 16 : 6).map((a) => {
-        const rows = bars(a, p.t, p.tf),
+        const frame = a.series["15m"] ? p.tf : "1d",
+          rows = bars(a, p.t, p.tf),
+          seg = rows.slice(-40),
           c = rows.at(-1)?.[4],
           prev = rows.at(-2)?.[4],
-          delta = c && prev ? (c / prev - 1) * 100 : null;
+          period = unit(frame),
+          consecutive = rows.length > 1 && rows.at(-1)![0] - rows.at(-2)![0] === period,
+          delta = consecutive && c != null && prev != null && prev !== 0 ? (c / prev - 1) * 100 : null,
+          desc = seg.length
+            ? a.symbol + " · " + a.currency + " · " + frame + " · " + seg.length + " bars · " +
+              stamp(seg[0][0]) + " – " + stamp(seg.at(-1)![0]) + " UTC · SIM · own scale"
+            : a.symbol + " · " + l("No observations", "관측 데이터 없음");
         return (
           <button
             className="quote"
@@ -119,9 +125,10 @@ export function Universe({ d, full = false }: { d: Desk; full?: boolean }) {
                 {a.currency} · {a.series["15m"] ? p.tf : "1d"}
               </small>
             </b>
-            <Trend values={rows.slice(-40).map((v) => v[4])} />
-            <span>{fmt(c ? c / 100 : null)}</span>
-            <span className={delta == null ? "" : delta < 0 ? "neg" : "pos"}>{fmt(delta)}%</span>
+            <Trend values={seg.map((v) => v[4] / 100)} times={seg.map((v) => v[0])}
+              gapSeconds={period} description={desc} />
+            <span title={seg.length ? stamp(seg.at(-1)![0]) + " UTC · SIM" : desc}>{fmt(c == null ? null : c / 100)}</span>
+            <span className={delta == null ? "" : delta < 0 ? "neg" : "pos"}>{delta == null ? "—" : (delta > 0 ? "+" : "") + fmt(delta) + "%"}</span>
           </button>
         );
       })}
@@ -293,27 +300,34 @@ export function Home({ d }: { d: Desk }) {
       .filter((e) => epoch(e.available) <= p.t)
       .sort((a, b) => epoch(b.available) - epoch(a.available));
   return (
-    <main className="home">
+    <main className="home home56">
       <div className="stack">
-        <section className="box">
-          <div className="row">
+        <section className="box home56-primary">
+          <div className="row home56-top">
             <em>
-              <ScanRadar /> {l("ATTENTION", "주의 항목")}　/　
+              <ScanRadar /> {l("Attention", "확인할 신호")} /
               {p.t === d.end ? s.attentionCount : attention.length}
             </em>
             <button className="push" onClick={() => go("Profile")}>
               {profile?.method || l("Set profile", "프로필 설정")} <ArrowUpRight />
             </button>
           </div>
-          <h1>
+          <div className="home56-hero">
+            <div>
+              <small className="home56-brand">ORBIT · {l("Personal intelligence", "개인 투자 연구")}</small>
+              <h1>
             {first
               ? first.symbol + " · " + first.state
               : profile?.goal || l("Your research desk", "나의 연구 데스크")}
-          </h1>
-          <p>
-            {a.length} {l("active", "활성 전략")}　/　{s.research.experiments.length}{" "}
-            {l("experiments", "실험")}　/　{s.research.notes.length} {l("notes", "기록")}
-          </p>
+              </h1>
+            </div>
+            <Orb />
+          </div>
+          <div className="home56-metrics">
+            <div><b>{a.length}</b><small>{l("Active strategies", "활성 전략")}</small></div>
+            <div><b>{s.research.experiments.length}</b><small>{l("Experiments", "실험")}</small></div>
+            <div><b>{s.research.notes.length}</b><small>{l("Notes", "연구 기록")}</small></div>
+          </div>
           {profile && (
             <div className="row wrap">
               <small>
@@ -326,22 +340,23 @@ export function Home({ d }: { d: Desk }) {
               ))}
             </div>
           )}
-          <Brief55 d={d}/>
-          <a className="launch54" href="?mode=fixture&research=4">
-            <small>{l("MY STRATEGIES","내 전략")} / SIM</small>
-            <strong>{l("Formula Studio","수식 스튜디오")} ↗</strong>
-            <span>{l("Build a rule or resume a replay","새 조건 작성 또는 연구 이어보기")}</span>
-          </a>
-          <button className="long53" onClick={() => window.dispatchEvent(new CustomEvent("orbit-long"))}>
-            <em>STRATEGY RESEARCH　/　3.2</em>
-            <strong>{l("Explore 625 days", "625일 탐색")} ↗</strong>
-            <small>60,000 × 15m　·　BTC / ETH / SOL　·　SIM</small>
-          </button>
+          <div className="home56-launches">
+            <a className="launch54 home56-launch" href="?mode=fixture&research=4">
+              <small>{l("Design a strategy", "전략 설계")}</small>
+              <strong>{l("Formula Studio","수식 스튜디오")} <ArrowUpRight /></strong>
+              <span>{l("Build rules or resume a study","조건을 만들거나 연구를 이어가세요.")}</span>
+            </a>
+            <button className="long53 home56-launch" onClick={() => window.dispatchEvent(new CustomEvent("orbit-long"))}>
+              <small>{l("Historical research", "과거 데이터 연구")}</small>
+              <strong>{l("Explore 625 days", "625일 탐색")} <ArrowUpRight /></strong>
+              <span>60,000 × 15m · BTC / ETH / SOL · SIM</span>
+            </button>
+          </div>
           {!first && (
             <p>
               {l(
                 "No new observations. Historical replays stay in the audit timeline.",
-                "새 관측이 없습니다. 과거 재생은 감사 이력에서 확인하세요.",
+                "새로 확인할 신호가 없습니다. 지난 연구는 이력에서 볼 수 있습니다.",
               )}
             </p>
           )}
@@ -350,18 +365,18 @@ export function Home({ d }: { d: Desk }) {
               {a.length ? l("Review Radar", "레이더 검토") : l("Build a strategy", "전략 만들기")}{" "}
               <ArrowUpRight />
             </button>
-            {!profile && <button onClick={() => go("Profile")}>{l("Personalize", "개인화")}</button>}
+            {!profile && <button onClick={() => go("Profile")}>{l("Personalize", "연구 환경 설정")}</button>}
           </div>
           {attention.slice(0, 3).map((e) => (
             <Change key={e.id} d={d} e={e} inbox />
           ))}
         </section>
-        <section className="box">
+        <section className="box home56-log">
           <div className="row">
             <Layers />
             <h2>{l("Research log", "연구 일지")}</h2>
             <button className="push" onClick={() => go("Memory")}>
-              {l("Memory", "기록")} ↗
+              {l("Memory", "기록")} <ArrowUpRight />
             </button>
           </div>
           {s.items.length ? (
@@ -385,7 +400,7 @@ export function Home({ d }: { d: Desk }) {
             <p>{l("No activated versions", "활성화된 버전이 없습니다.")}</p>
           )}
           <small>
-            {l("Synthetic clock", "합성 시계")} · {stamp(p.t)} UTC
+            {l("Research time (SIM)", "모의 연구 기준 시각")} · {stamp(p.t)} UTC
           </small>
           {p.revision ? (
             <p>
@@ -397,19 +412,22 @@ export function Home({ d }: { d: Desk }) {
           ) : (
             <Trend
               large
-              values={bars(d.asset, p.t, p.tf)
-                .slice(-90)
-                .map((v) => v[4])}
+              description={p.symbol + " · " + p.tf + " · " + l("Last 90 bars, individual scale (SIM)", "최근 최대 90개 봉, 독립 눈금 (모의)")}
+              values={bars(d.asset, p.t, p.tf).slice(-90).map((v) => v[4])}
+              times={bars(d.asset, p.t, p.tf).slice(-90).map((v) => v[0])}
+              gapSeconds={unit(d.asset.series["15m"] ? p.tf : "1d")}
             />
           )}
           <button onClick={() => go("Markets")}>
-            {p.symbol} · {p.tf} ↗
+            {p.symbol} · {p.tf} <ArrowUpRight />
           </button>
         </section>
       </div>
-      <section className="box">
+      <section className="box home56-market">
         <Universe d={d} />
-        <br />
+      </section>
+      <section className="box home56-related">
+        <Brief55 d={d} />
         <h2>
           <Globe2 /> {l("World scenarios", "세계 시나리오")}
         </h2>
@@ -425,16 +443,12 @@ export function Home({ d }: { d: Desk }) {
           </button>
         ))}
       </section>
-      <section className="box cop">
-        <button className="row line" onClick={() => go("Portfolio")}>
-          Portfolio X-Ray ↗　{s.research.portfolios?.[0]?.name || l("Add holdings", "보유 자산 입력")}
-        </button>
+      <section className="box cop home56-cop">
         <em>
           <AudioLines /> GLOBAL COPILOT
         </em>
-        <Orb />
-        <h2>{l("What changed?", "무엇이 바뀌었나요?")}</h2>
-        <p>{l("Evidence summary · no model", "근거 요약 · 모델 미연결")}</p>
+        <h2>{l("What changed?", "무엇이 달라졌나요?")}</h2>
+        <p>{l("Evidence summary · AI model not connected", "연구 근거 요약 · AI 모델 미연결")}</p>
         {active ? (
           <>
             <h2>
@@ -451,7 +465,7 @@ export function Home({ d }: { d: Desk }) {
                 })
               }
             >
-              {l("Explain selection", "선택 근거 설명")} ↗
+              {l("Explain selection", "선택 근거 설명")} <ArrowUpRight />
             </button>
           </>
         ) : (
@@ -462,12 +476,15 @@ export function Home({ d }: { d: Desk }) {
             )}
           </p>
         )}
-        <div className="line">{profile?.risk || l("Risk policy unset", "위험 정책 미설정")}</div>
+        <div className="line">{profile?.risk || l("Risk policy unset", "위험 기준 미설정")}</div>
         <div className="line">
-          SIM · {l("Synthetic only", "합성 전용")}
-          <small>BLOCKED_RIGHTS</small>
+          SIM · {l("Synthetic only", "모의 데이터")}
+          <small>{l("Live data awaiting approval", "실시간 데이터 연결 승인 대기")}</small>
         </div>
-        <button onClick={() => go("Portfolio")}>{l("Demo exposure", "예시 익스포저")} ↗</button>
+        <button className="row line home56-portfolio" onClick={() => go("Portfolio")}>
+          <span><b>Portfolio X-Ray</b><small>{s.research.portfolios?.[0]?.name || l("Add holdings", "보유 자산 입력")}</small></span>
+          <ArrowUpRight className="push" />
+        </button>
       </section>
     </main>
   );
@@ -681,7 +698,12 @@ export function Radar({ d }: { d: Desk }) {
           <Instance key={a.id} d={d} a={a} />
         ))}
         {!items.length && (
-          <p>{l("Activate a published version in Studio.", "스튜디오에서 저장한 버전을 활성화하세요.")}</p>
+          <div className="radar56-empty">
+            <ScanRadar aria-hidden="true" />
+            <h2>{l("No active strategies", "활성 전략이 없습니다")}</h2>
+            <p>{l("Activate a published version in Studio.", "스튜디오에서 저장한 버전을 활성화하면 이곳에서 신호를 확인할 수 있습니다.")}</p>
+            <button className="cta" onClick={() => go("Studio")}>{l("Open Studio", "스튜디오 열기")} <ArrowUpRight /></button>
+          </div>
         )}
         {focus?.latest && (
           <div className="line">
@@ -796,7 +818,7 @@ export function Radar({ d }: { d: Desk }) {
             {l("Acknowledge first", "일괄 읽음")} {Math.min(rows.length, 10)}
           </button>
         )}
-        {!rows.length && <p>{l("No matching observations", "해당 관측이 없습니다.")}</p>}
+        {!rows.length && <p role="status">{l("No matching observations", "조건에 맞는 관측 기록이 없습니다.")}</p>}
         {rows.map((e) => (
           <Change key={e.id} e={e} d={d} inbox={!tab} />
         ))}

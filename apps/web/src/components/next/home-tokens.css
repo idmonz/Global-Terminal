@@ -1,0 +1,163 @@
+/* ORBIT original tokens: premium shell B; professional workspace density A.
+   Semantic colors reuse the existing dark/light palette. No third-party assets. */
+.nx, .qt54, .fi55 {
+  --orbit-space-1: 4px;
+  --orbit-space-2: 8px;
+  --orbit-space-3: 12px;
+  --orbit-space-4: 16px;
+  --orbit-space-5: 24px;
+  --orbit-space-6: 32px;
+  --orbit-radius-control: 8px;
+  --orbit-radius-panel: 14px;
+  --orbit-radius-hero: 20px;
+  --orbit-text-label: 12px;
+  --orbit-text-body: 14px;
+  --orbit-text-section: 18px;
+  --orbit-text-display: clamp(27px, 3vw, 42px);
+}
+.nx .home.home56 {
+  max-width: 1600px;
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  grid-template-areas: "primary market" "cop related" "log related";
+  gap: var(--orbit-space-4);
+  align-items: start;
+  align-content: start;
+  padding: clamp(12px, 2.3vw, 32px);
+}
+.nx .home56 > .stack { display: contents; }
+.nx .home56 > .stack > :nth-child(2) { order: initial; }
+.nx .home56 .box {
+  min-width: 0;
+  background: var(--sheet);
+  border-radius: var(--orbit-radius-panel);
+  padding: clamp(16px, 2vw, 28px);
+  box-shadow: none;
+}
+.nx .home56 .home56-primary {
+  grid-area: primary;
+  container-type: inline-size;
+  border-radius: var(--orbit-radius-hero);
+  background: radial-gradient(ellipse at 90% 0%, var(--active), transparent 60%), var(--sheet);
+}
+.nx .home56 .home56-market { grid-area: market; }
+.nx .home56 .home56-related { grid-area: related; }
+.nx .home56 .home56-log { grid-area: log; }
+.nx .home.home56 .home56-cop {
+  grid-area: cop;
+  background: linear-gradient(130deg, #183b35, #171f22 78%);
+}
+.nx .home56-top { justify-content: space-between; flex-wrap: wrap; }
+.nx .home56-top > button { margin-left: auto; max-width: 60%; }
+.nx .home56-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(96px, 30%);
+  align-items: center;
+  gap: var(--orbit-space-3);
+  margin-block: var(--orbit-space-4) var(--orbit-space-3);
+}
+.nx .home56-hero .orb { margin: 0; max-height: 142px; filter: none; }
+.nx .home56-brand { color: var(--mint); font-size: var(--orbit-text-label); font-weight: 600; }
+.nx .home56-hero h1 { font-size: var(--orbit-text-display); line-height: 1.14; margin: 8px 0; overflow-wrap: anywhere; }
+.nx .home56-hero p { margin: 0; }
+.nx .home56-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--orbit-space-2);
+  border-block: 1px solid var(--edge);
+  padding: var(--orbit-space-4) 0;
+  margin-bottom: var(--orbit-space-4);
+}
+.nx .home56-metrics > div { display: grid; gap: 3px; }
+.nx .home56-metrics b { font-size: 22px; line-height: 1.2; font-weight: 550; }
+.nx .home56-launches {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: var(--orbit-space-3);
+  margin-block: var(--orbit-space-4);
+  align-items: stretch;
+}
+.nx .home56 .home56-launch {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  align-content: start;
+  align-items: start;
+  gap: var(--orbit-space-2);
+  padding: var(--orbit-space-4);
+  width: 100%;
+  min-width: 0;
+  min-height: 124px;
+  text-align: left;
+  border: 1px solid var(--edge);
+  border-radius: var(--orbit-radius-panel);
+  background: var(--raised);
+  color: var(--ink);
+  font-weight: 400;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.nx .home56 .home56-launch:hover { background: var(--active); border-color: var(--mint); }
+.nx .home56 .home56-launch strong {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--orbit-space-2);
+  font-size: clamp(16px, 1.5vw, 21px);
+  color: var(--ink);
+  font-weight: 600;
+}
+.nx .home56-launch svg { flex: none; height: 17px; width: 17px; color: var(--mint); }
+.nx .home56-launch small, .nx .home56-launch span { color: var(--sub); font-size: var(--orbit-text-label); }
+.nx .home56 .home56-market .quote { grid-template-columns: minmax(0,1.2fr) minmax(0,.8fr) minmax(0,1.1fr) minmax(0,.85fr); }
+.nx .home56 .quote-caption { margin-bottom: var(--orbit-space-2); }
+.nx .home56 .fi-brief { margin-bottom: var(--orbit-space-4); padding: 0 0 var(--orbit-space-3); border-top: 0; border-bottom: 1px solid var(--edge); }
+.nx .home56 .home56-related h2 { margin-top: 0; }
+.nx .home56 .home56-portfolio { padding-block: var(--orbit-space-3); }
+.nx .bar .q54link { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.nx .bar .q54link svg { flex: none; width: 13px; height: 13px; }
+.nx .home56 .fi-brief strong { color: var(--ink); font-weight: 550; }
+.nx .home56 .fi-brief a { grid-template-columns: minmax(0,1.4fr) minmax(0,.9fr) minmax(58px,.8fr) 16px; min-height: 42px; }
+.nx .home56 .cop > .line { overflow-wrap: anywhere; }
+@container (max-width: 445px) {
+  .nx .home56-launches { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .nx .home.home56 {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-areas: "primary" "market" "related" "cop" "log";
+    gap: var(--orbit-space-3);
+  }
+  .nx .home56 .home56-hero { grid-template-columns: minmax(0,1fr) minmax(72px,27%); }
+  .nx .home56 .home56-launch { min-height: 114px; }
+  .nx .home56 .home56-market .quote { font-size: 12px; }
+}
+@media (max-width: 380px) {
+  .nx .home56 .home56-hero { grid-template-columns: minmax(0,1fr) 72px; }
+  .nx .home56 .box { padding: 14px; }
+  .nx .home56 .home56-market .quote { grid-template-columns: minmax(0,1.1fr) minmax(0,.7fr) minmax(0,1fr) minmax(0,.8fr); gap: 4px; }
+}
+
+/* Shared shell: original moderate radius; analysis widgets remain dense and square. */
+.nx .box { border-radius: var(--orbit-radius-panel); }
+.nx .radar56-empty {
+  display: grid;
+  justify-items: start;
+  max-width: 420px;
+  padding: var(--orbit-space-5) 0;
+  gap: var(--orbit-space-2);
+}
+.nx .radar56-empty > svg { width: 28px; height: 28px; color: var(--mint); stroke-width: 1.5; }
+.nx .radar56-empty h2, .nx .radar56-empty p { margin: 0; }
+.nx .radar56-empty button { margin-top: var(--orbit-space-2); }
+
+@media (min-width: 1280px) {
+  .nx .home.home56 {
+    grid-template-columns: minmax(0,1.45fr) minmax(0,1fr) minmax(0,.84fr);
+    grid-template-areas: "primary market cop" "log related cop";
+  }
+  .nx .home56 .box { padding: clamp(16px,1.5vw,24px); }
+  .nx .home56 .home56-hero h1 { font-size: clamp(30px,2.6vw,41px); }
+  .nx .home56 .home56-launch strong { font-size: 17px; }
+}

@@ -38,6 +38,7 @@ import {
   type Group,
 } from "./intelligence";
 import "./lens.css";
+import { sparkWindow } from "./visual-series";
 const nf = (v: number | null | undefined, d = 2) =>
   finite(v) ? v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }) : "N/A";
 const signed = (v: number | null, suffix = "") => (finite(v) ? (v > 0 ? "+" : "") + nf(v) + suffix : "N/A");
@@ -96,31 +97,26 @@ function line(series: (number | null)[], x: (i: number) => number, y: (v: number
   });
   return path;
 }
-function Spark({ rows }: { rows: Point[] }) {
-  const nums = rows.map((r) => r.c),
-    valid = nums.filter(finite),
-    min = Math.min(...valid),
-    span = Math.max(...valid) - min;
-  const up = (delta(nums.at(-1) ?? null, nums[0]).abs ?? 0) >= 0;
-  return (
-    <svg viewBox="0 0 104 32" role="img" aria-label="Price history · own scale" className="fi-spark">
-      <path
-        d={line(
-          nums,
-          (i) => 2 + (i * 100) / Math.max(1, nums.length - 1),
-          (v) => 29 - ((v - min) * 26) / (span || 1),
-        )}
-        fill="none"
-        stroke={up ? "#6ee5bc" : "#ff988b"}
-        strokeWidth="2"
-      />
+function Spark({ rows, currency }: { rows: Point[]; currency: string }) {
+  const w = sparkWindow(rows, 3600, 104, 32);
+  const change = delta(rows.at(-1)?.c ?? null, rows[0]?.c ?? null);
+  const desc = rows.length
+    ? `${currency} · ${iso55(rows[0].t)} – ${iso55(rows.at(-1)!.t)} UTC · ${w.count}/${rows.length} observations · independent scale · SIM`
+    : `${currency} · no observations · SIM`;
+  return w.count ? (
+    <svg viewBox="0 0 104 32" role="img" aria-label={desc} className="fi-spark">
+      <title>{desc}</title>
+      <path d={w.path} fill="none"
+        stroke={change.abs === null ? "#a1b2c1" : change.abs >= 0 ? "#6ee5bc" : "#ff988b"}
+        strokeWidth="1.8" />
     </svg>
-  );
+  ) : <span className="fi-spark" aria-label={desc}>—</span>;
 }
 export function Brief55({ d }: { d: Desk }) {
   return (
     <div className="fi-brief">
-      <small>{d.l("CONNECTED MARKETS", "연결 시장")} · SIM / 72h</small>
+      <small>{d.l("Connected intelligence", "연관 시장 정보")}</small>
+      <small>{d.l("Up to 72 hours · independent scales · SIM", "최대 72시간 · 종목별 독립 눈금 · 모의 데이터")}</small>
       {["aur-us", "tide", "oil"].map((id) => {
         const a = assets.get(id)!,
           rows = fixture(a)
@@ -129,7 +125,7 @@ export function Brief55({ d }: { d: Desk }) {
         return (
           <a key={id} href={route55(id, "Company", d.p.t)}>
             <strong>{a.name}</strong>
-            <Spark rows={rows} />
+            <Spark rows={rows} currency={a.currency} />
             <span>{signed(delta(rows.at(-1)?.c ?? null, rows[0]?.c ?? null).pct, "%")}</span>
             <ArrowUpRight />
           </a>
@@ -250,6 +246,8 @@ function Pane({
     const segment = rows.slice(lo, hi + 1);
     const high = Math.max(...segment.map((r) => r.h ?? -Infinity)),
       low = Math.min(...segment.map((r) => r.l ?? Infinity));
+    if (!Number.isFinite(high) || !Number.isFinite(low))
+      return <text x="445" y={H / 2} textAnchor="middle">No observations in this window · SIM</text>;
     const amount = Math.max(1, ...segment.map((r) => r.v ?? 0));
     const step = Math.max(0.001, high - low);
     const y = (n: number) => 12 + ((high - n) * (H - 32)) / step;
@@ -556,7 +554,7 @@ export default function Intelligence({ d }: { d: Desk }) {
           <b>{symbol}</b>
           <small>{venue}</small>
         </span>
-        <Spark rows={seg} />
+        <Spark rows={seg} currency={currency} />
         <span title={name + " · " + currency}>
           <b>{nf(n.c, currency === "USD" && id === "fx" ? 4 : 2)}</b>
           <small data-dir={diff.abs !== null && diff.abs < 0 ? "down" : "up"}>{signed(diff.pct, "%")}</small>
@@ -595,7 +593,7 @@ export default function Intelligence({ d }: { d: Desk }) {
       ))}
       {!contents.length && !global.length && <p role="status">No matching SIM instruments or documents.</p>}
       {contents.map(preview)}
-      <small>{window.length}h · own scale · Δ from left close to selected hour</small>
+      <small>{window.length} hourly slots · own scale · Δ from window start to selected hour · SIM</small>
     </div>
   );
   const active = universe.findIndex((x) => x.id === a.id);
@@ -919,7 +917,9 @@ export default function Intelligence({ d }: { d: Desk }) {
         <b>{iso55(now.t)} UTC</b>
         <span>
           {a.currency} · {now.c === null ? "GAP" : "SIM close"}
+          {now.c !== null && " " + nf(now.c, a.kind === "FX" ? 4 : 2)}
         </span>
+        <span title="Change is relative to the leftmost visible close">Δ {signed(change.abs)} / {signed(change.pct, "%")}</span>
         {!v.hidden.includes("SMA 20") && <span>SMA 20　{nf(mean(rows, cursor, 20))}</span>}
         <span>
           Above SMA {period}　{above === null ? "UNKNOWN" : above ? "TRUE" : "FALSE"}
@@ -1049,7 +1049,12 @@ export default function Intelligence({ d }: { d: Desk }) {
   if (!assets.has(v.id))
     return (
       <div className="fi55" role="alert">
-        Unknown instrument · <a href={route55("aur-us")}>Reset</a>
+        <div className="fi-empty">
+          <h1>Instrument not found</h1>
+          <p>This local research link does not identify an available instrument.</p>
+          <a className="fi-go" href={route55("aur-us")}>Open research workspace</a>
+          <a href="?mode=fixture">Return home</a>
+        </div>
       </div>
     );
   return (
@@ -1104,6 +1109,7 @@ export default function Intelligence({ d }: { d: Desk }) {
           onChange={(e) => commit({ width: +e.target.value }, true)}
         />
         <button
+          className="fi-layout-action"
           disabled={!v.left && !v.right}
           onClick={() => {
             try {
@@ -1120,6 +1126,7 @@ export default function Intelligence({ d }: { d: Desk }) {
           {updated ? "Saved" : "Save layout"}
         </button>
         <button
+          className="fi-layout-action"
           onClick={() => {
             try {
               const x = JSON.parse(sessionStorage.getItem("orbit55.layout") || "null");
@@ -1139,6 +1146,17 @@ export default function Intelligence({ d }: { d: Desk }) {
         >
           Restore
         </button>
+        <div className="fi-time-actions">
+          <button aria-label="Previous research hour" disabled={v.at === 0}
+            onClick={() => commit({at: v.at - 1, pin: true, doc: "", range: v.at <= lo ? [Math.max(0, v.at - 1), Math.max(0, v.at - 1) + hi - lo] : range})}><ChevronLeft /></button>
+          <small className="fi-asof" role="status">SIM · {iso55(known)} UTC · {events.length} available sources</small>
+          <button aria-label="Next research hour" disabled={v.at === 359}
+            onClick={() => commit({at: v.at + 1, pin: true, doc: "", range: v.at >= hi ? [Math.min(359, v.at + 1) - (hi - lo), Math.min(359, v.at + 1)] : range})}><ChevronRight /></button>
+          <button onClick={() => {
+            const width = hi - lo;
+            commit({at:359,pin:true,doc:"",range:[359-width,359]});
+          }} disabled={v.at === 359}>Latest SIM</button>
+        </div>
         <a href="?mode=fixture&desk=Markets">Candles ↗</a>
       </div>
       {v.mode === "Portfolio" && (
@@ -1153,7 +1171,7 @@ export default function Intelligence({ d }: { d: Desk }) {
                 <button key={r.a.id} onClick={() => openAsset(r.a.id)}>
                   {r.a.symbol} · {r.a.venue} / {r.n} × {r.a.currency} → $ {nf(r.usd)} ·{" "}
                   {total && finite(r.usd) ? nf((r.usd * 100) / total) + "%" : "N/A"}
-                  <Spark rows={series[r.a.id].slice(lo, hi + 1)} />
+                  <Spark rows={series[r.a.id].slice(lo, hi + 1)} currency={r.a.currency} />
                 </button>
               ))}
               <small>
