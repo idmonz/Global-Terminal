@@ -148,7 +148,9 @@ register(
     "align", "Time", "series", "same", "align(h4(ema(close, 21)))", "latest exact closed bucket only"
 )
 register("session", "Time", "hour hour", "bool", "session(8, 16)", "UTC close hour, half-open")
-CODE = hashlib.sha256(Path(__file__).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+# Immutable 4.0 semantic identity from 252d888. New compiler features require explicit opt-in.
+CODE = "0e4c0bc9dfd90a462e1384729f776fea3f9287a0e2eaa21142b099f2f4187630"
+NEXT_CODE = hashlib.sha256(Path(__file__).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 PARAMS = {
     "period": (1, 400, 14),
     "votes": (1, 3, 2),
@@ -187,7 +189,94 @@ def registry():
     )
 
 
-def compile_graph(expressions):
+PEERS = {x.lower() + "_close": x + "USDT" for x in ("BTC", "ETH", "SOL")}
+
+
+def extended_registry():
+    table = registry()
+    table.update(
+        engine="orbit/formula-4.1.0",
+        implementation=NEXT_CODE,
+        limits={**LIMITS, "period": 1000, "window_slots": 6000},
+        parameters={**PARAMS, "period": (1, 1000, 14), "votes": (1, 12, 2)},
+        checkpoint="4.1 closed slots. Maximum 6000 declared lookback periods per graph.",
+    )
+    for name in [*PEERS, "correlation", "beta", "phase"]:
+        peer = name in PEERS
+        fsm = name == "phase"
+        table["items"][name] = dict(
+            id=name + ".v1",
+            category="State" if fsm else "Relative",
+            inputs=[] if peer else (["bool"] * 3 if fsm else ["number", "number", "period"]),
+            ports={"value": "price" if peer else "ratio"},
+            example=name
+            + (
+                "()"
+                if peer
+                else "(close>open, volume>0, close<open)"
+                if fsm
+                else "(close, eth_close(), 30)"
+            ),
+            pane="overlay" if peer else "lower",
+            frames=list(DURATIONS),
+            warmup="same closed USDT slot"
+            if peer
+            else "start 0, reset first"
+            if fsm
+            else "n paired observations",
+            cost="constant" if peer or fsm else "bounded period",
+        )
+    for name, item in table["items"].items():
+        item.update(
+            implementation=NEXT_CODE,
+            available=True,
+            rights="SYNTHETIC_ONLY",
+            cadence="closed UTC slot",
+            missing=table["gaps"],
+            reference="lib/orbit_formula.py#" + name,
+        )
+    table["items"]["vote"]["arity"] = "threshold + 2..12 predicates"
+    table["items"]["score"]["arity"] = "2..12 (predicate,weight) pairs"
+    return table
+
+
+def compile_graph(expressions, *, extended=False, modules=None):
+    cfg = extended_registry() if extended else None
+    library = cfg["items"] if cfg else LIBRARY
+    bounds = cfg["parameters"] if cfg else PARAMS
+    wrappers = []
+    window_cost = 0
+    if modules is None:
+        modules = {}
+    if type(modules) != dict or len(modules) > 6 or modules and not extended:
+        raise ValueError("module budget or schema")
+    definitions = {}
+    for key, body in modules.items():
+        if (
+            type(key) != str
+            or not key.isascii()
+            or not key.startswith("fn_")
+            or not key.isidentifier()
+            or len(key) > 32
+            or type(body) != str
+            or not body.isascii()
+            or len(body) > 320
+            or "#" in body
+            or "\\" in body
+        ):
+            raise ValueError("expected fn_ module with bounded ASCII body")
+        try:
+            tree = ast.parse(body.strip(), mode="eval").body
+        except (SyntaxError, ValueError, RecursionError):
+            raise ValueError("module syntax") from None
+        if any(
+            isinstance(n, ast.Name) and n.id not in {"src", "length", *library} for n in ast.walk(tree)
+        ):
+            raise ValueError("modules must be non-recursive and use src and length only")
+        if not any(isinstance(n, ast.Name) and n.id == "src" for n in ast.walk(tree)):
+            raise ValueError("module source required")
+        definitions[key] = tree
+    visits = 0
     if (
         type(expressions) != dict
         or not {"entry", "exit"} <= expressions.keys()
@@ -205,7 +294,8 @@ def compile_graph(expressions):
             or len(name) > 32
             or name.startswith("_")
             or name in SOURCE
-            or name in LIBRARY
+            or name in library
+            or name in definitions
             or name in FRAMES
         ):
             raise ValueError("Invalid or reserved output name")
@@ -233,6 +323,10 @@ def compile_graph(expressions):
         def fail(msg):
             raise ValueError(f"{stack[-1]} at {x.col_offset + 1}:{x.end_col_offset} · {msg}")
 
+        nonlocal visits
+        visits += 1
+        if extended and visits > 1800:
+            fail("compiler work budget")
         if depth > LIMITS["depth"]:
             fail("depth budget")
 
@@ -276,20 +370,53 @@ def compile_graph(expressions):
         params = []
         if isinstance(x, ast.Call) and isinstance(x.func, ast.Name) and not x.keywords:
             op = x.func.id
+            if op in definitions:
+                import copy
+
+                if (
+                    len(x.args) != 2
+                    or not isinstance(x.args[1], ast.Constant)
+                    or type(x.args[1].value) != int
+                    or not 1 <= x.args[1].value <= 1000
+                ):
+                    fail("module requires (series, length 1..1000)")
+
+                class Substitute(ast.NodeTransformer):
+                    def visit_Name(self, node):
+                        return {"src": x.args[0], "length": x.args[1]}.get(node.id, node)
+
+                return child(Substitute().visit(copy.deepcopy(definitions[op])))
             if op in FRAMES and len(x.args) == 1:
-                return child(x.args[0], FRAMES[op])
-            meta = LIBRARY.get(op)
+                if extended and wrappers:
+                    fail("nested cadence is ambiguous; align outside the frame")
+                wrappers.append(op)
+                try:
+                    return child(x.args[0], FRAMES[op])
+                finally:
+                    wrappers.pop()
+            meta = library.get(op)
+            if extended and op == "vote" and 3 <= len(x.args) <= 13:
+                meta = dict(meta, inputs=["votes"] + ["bool"] * (len(x.args) - 1))
+            if extended and op == "score" and 4 <= len(x.args) <= 24 and not len(x.args) % 2:
+                meta = dict(meta, inputs=["bool", "factor"] * (len(x.args) // 2))
             if not meta or len(x.args) != len(meta["inputs"]):
                 fail("unsupported function or wrong arity")
             for a, kind in zip(x.args, meta["inputs"]):
-                if kind in PARAMS:
+                if kind in bounds:
                     v = a.value if isinstance(a, ast.Constant) else None
-                    lo, hi, _ = PARAMS[kind]
+                    lo, hi, _ = bounds[kind]
                     if (
                         type(v) not in ((int, float) if kind == "factor" else (int,))
                         or not lo <= v <= hi
                     ):
                         fail(f"{kind} must be {lo}..{hi}")
+                    if extended and kind == "period":
+                        nonlocal window_cost
+                        window_cost += v
+                        if window_cost > 6000:
+                            fail("lookback memory budget")
+                    if extended and kind == "votes" and v >= len(x.args):
+                        fail("quorum exceeds inputs")
                     params.append(v)
                 else:
                     i = child(a)
@@ -358,9 +485,9 @@ def compile_graph(expressions):
             else:
                 fail("incompatible dimensions")
         else:
-            if len(typed) > 1 or ("bool" in units and op not in LIBRARY):
+            if len(typed) > 1 or ("bool" in units and op not in library):
                 fail("incompatible units")
-            if op in LIBRARY:
+            if op in library:
                 if op == "ratio" and unit not in ("percent", "bps", "literal", "ratio"):
                     fail("conversion requires ratio, percent or bps")
                 ports = {k: (unit if v == "same" else v) for k, v in meta["ports"].items()}
@@ -380,7 +507,23 @@ def compile_graph(expressions):
         ):
             raise ValueError(name + ": select a port or align a boolean decision")
         outputs[name] = i
-    graph = dict(engine=ENGINE, implementation=CODE, nodes=nodes, outputs=outputs)
+    graph = dict(
+        engine=cfg["engine"] if cfg else ENGINE,
+        implementation=NEXT_CODE if cfg else CODE,
+        nodes=nodes,
+        outputs=outputs,
+    )
+    if definitions:
+        if any(
+            not any(
+                isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == name
+                for tree in trees.values()
+                for n in ast.walk(tree)
+            )
+            for name in definitions
+        ):
+            raise ValueError("unused module")
+        graph["modules"] = modules
     return dict(graph, hash=digest(graph))
 
 
@@ -422,6 +565,17 @@ def calculate(op, x, p, s, b, t, step, units):
     if op == "vote":
         yes = x.count(True)
         return True if yes >= p[0] else False if yes + x.count(None) < p[0] else None
+    if op == "phase":
+        # 0 waiting -> 1 armed -> 2 confirmed. Reset takes priority.
+        if x[2] is True:
+            s["phase"] = 0
+        elif None in x:
+            return None
+        elif s.get("phase", 0) == 0 and x[0]:
+            s["phase"] = 1
+        elif s.get("phase") == 1 and x[1]:
+            s["phase"] = 2
+        return s.get("phase", 0)
     if None in x:
         s.clear()
         return None
@@ -467,7 +621,18 @@ def calculate(op, x, p, s, b, t, step, units):
     if op == "between":
         return c <= a <= x[2]
     if op == "score":
-        return n * a + p[1] * c
+        if len(p) == 2:
+            return n * a + p[1] * c
+        return sum(weight * predicate for weight, predicate in zip(p, x))
+    if op in ("correlation", "beta"):
+        pairs = window(s, "pairs", [a, c], n)
+        if not pairs:
+            return None
+        left, right = zip(*pairs)
+        ma, mb = sum(left) / n, sum(right) / n
+        cov = sum((u - ma) * (v - mb) for u, v in pairs)
+        var = sum((v - mb) ** 2 for v in right)
+        return div(cov, var if op == "beta" else math.sqrt(sum((u - ma) ** 2 for u in left) * var))
     if op == "pct":
         return 100 * a
     if op == "bps":
@@ -697,7 +862,7 @@ class Runner:
             if t % step:
                 continue
             s = state["registers"][i]
-            b = bars.get(tf)
+            b = bars.get((PEERS[op], tf)) if op in PEERS else bars.get(tf)
             if op == "align":
                 values[i] = values[args[0]]
                 why[i] = why[args[0]]
@@ -710,7 +875,7 @@ class Runner:
                 why[i] = "GAP" if not b else "NOT_AVAILABLE"
                 continue
             xs = [values[j] for j in args]
-            raw = calculate(op, xs, params, s, b, t, step, units)
+            raw = b.close / 100 if op in PEERS else calculate(op, xs, params, s, b, t, step, units)
             values[i] = quantize(raw)
             why[i] = None
             if values[i] is None:

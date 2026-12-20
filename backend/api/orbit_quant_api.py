@@ -7,7 +7,7 @@ from threading import BoundedSemaphore
 from zlib import compress, decompress
 
 from lib.orbit_data import canonical, digest, read_dataset
-from lib.orbit_formula import registry
+from lib.orbit_formula import PEERS, extended_registry, registry
 from lib.orbit_history import long_dataset
 from lib.orbit_quant import DEFAULT, EXAMPLES, POLICY, Experiment, contract, dataset
 from lib.orbit_revision import revise
@@ -70,9 +70,26 @@ def study(spec):
         raise RadarError(str(error)[:180], 422) from None
 
 
+def linked(v, history, edits):
+    sym = v["spec"]["symbol"]
+    data = feed_for(sym, history, edits)
+    others = sorted({PEERS[n["op"]] for n in v["graph"]["nodes"] if n["op"] in PEERS})
+    if not others:
+        return data
+    peers = {}
+    hashes = []
+    for symbol in others:
+        peer = data if symbol == sym else feed_for(symbol, history, ())
+        if (data["first"], data["last"]) != (peer["first"], peer["last"]):
+            raise RadarError("peer clock mismatch", 422)
+        peers[symbol] = peer["series"]
+        hashes.append([symbol, peer["source"]])
+    return dict(data, peers=peers, source=digest([data["source"], hashes]))
+
+
 def feed(v, job):
     s = v["spec"]
-    return feed_for(s["symbol"], s["history"], tuple(map(tuple, job["edits"])))
+    return linked(v, s["history"], tuple(map(tuple, job["edits"])))
 
 
 def stored(db, owner, id):
@@ -195,6 +212,7 @@ def dispatch(db, owner, op, a, cancel):
         jobs = listing(db, owner, "job")
         return dict(
             registry=registry(),
+            registry41=extended_registry(),
             examples=EXAMPLES,
             policy=DEFAULT,
             bounds=POLICY,
@@ -210,7 +228,7 @@ def dispatch(db, owner, op, a, cancel):
         version = dict(spec=v["spec"], key=digest(v["spec"]), version=v["version"])
         if op == "preview":
             # Draft-only, never hydrate a 60k run or write a checkpoint implicitly.
-            preview = feed_for(a["spec"]["symbol"], "1440", ())
+            preview = linked(v, "1440", ())
             engine = Experiment(v, preview)
             rows = []
             for offset in range(engine.total):

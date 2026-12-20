@@ -66,7 +66,9 @@ EXAMPLES = {
 
 
 def contract(spec):
-    if not isinstance(spec, dict) or set(spec) != {
+    if not isinstance(spec, dict) or set(spec) - (
+        {"modules"} if spec.get("schema") == "4.1.0" else set()
+    ) != {
         "schema",
         "symbol",
         "title",
@@ -76,7 +78,7 @@ def contract(spec):
     }:
         raise ValueError("StrategySpec 4 fields")
     if (
-        spec["schema"] != "4.0.0"
+        spec["schema"] not in ("4.0.0", "4.1.0")
         or spec["symbol"] not in CRYPTO
         or spec["history"] not in ("1440", "60000")
     ):
@@ -94,7 +96,7 @@ def contract(spec):
         or any(type(cfg[k]) != int or not lo <= cfg[k] <= hi for k, (lo, hi) in POLICY.items())
     ):
         raise ValueError("invalid virtual execution policy")
-    g = compile_graph(spec["formulas"])
+    g = compile_graph(spec["formulas"], extended=spec["schema"] == "4.1.0", modules=spec.get("modules"))
     return dict(
         spec=spec,
         graph=g,
@@ -205,6 +207,10 @@ class Experiment:
             raise ValueError("end of feed")
         t = self.feed["first"] + 900 * s["done"]
         bars = {k: v.get(t) for k, v in self.feed["series"].items() if t % DURATIONS[k] == 0}
+        for symbol, frames in self.feed.get("peers", {}).items():
+            for tf, series in frames.items():
+                if t % DURATIONS[tf] == 0:
+                    bars[symbol, tf] = series.get(t)
         b = bars["15m"]
         valid = b is not None and max(b.available_at, b.retrieved_at, b.observed_at) <= t
         mark = b.close if valid else None
