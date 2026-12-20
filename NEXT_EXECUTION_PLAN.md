@@ -43,3 +43,10 @@ Phase 6Q 단일 활성 상태를 유지한다. 아래 내용은 로컬 제안이
 
 운영 스케줄러, 결제, 실거래, C3-B/C4, 6R 전환은 승인되지 않았다.
 
+
+## ORBIT NEXT 5.5 follow-up · research only
+
+See docs/NEXT55_INTEGRATED_QA.md for measured coverage. Keep PHASE_6Q as the sole active operating plan.
+First close registry boundary, legacy migration, revision cursor and risk oracle gaps. Repeat load tests without relaxing thresholds.
+Then consolidate chart scope and link groups across Radar, Markets and Formula, add per-account layout and consent tests, and verify device accessibility.
+Keep advanced execution gated until the related P0 evidence is complete. Provider and hosted permissions remain blocked.

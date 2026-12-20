@@ -140,3 +140,8 @@ Run npm.cmd --prefix apps/web run visual:phase53 with the isolated ICT QA pair o
 Run `npm.cmd --prefix apps/web run visual:phase54` using local isolated QA (see docs/NEXT54_UX07_REVIEW.md).
 The recording is in `review_workspace/phase54_visual/summary.json`. Test the compiled study, persisted replay and citation with synthetic inputs.
 Real-device and participant validation remain separate.
+
+### ORBIT NEXT 5.5 · UX-08
+
+Run `npm.cmd --prefix apps/web run visual:phase55` against isolated SIM as described in docs/NEXT55_INTEGRATED_QA.md.
+The 48 views and raw interactions are written to review_workspace/phase55_visual. Phone widths use Chrome emulation.

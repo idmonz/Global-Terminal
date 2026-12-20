@@ -57,6 +57,7 @@
         "visual:phase6p": "node scripts/capture-phase6p.mjs",
         "visual:verify:phase6p": "node scripts/verify-phase6p-visual-summary.mjs",
         "visual:phase53": "node scripts/capture-phase53.mjs",
+        "visual:phase55": "node scripts/capture-phase55.mjs",
         "visual:phase54": "node scripts/capture-phase54.mjs",
         "visual:phase6q": "node scripts/capture-phase6q.mjs",
         "visual:verify:phase6q": "node scripts/verify-phase6q-visual-summary.mjs",
