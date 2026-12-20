@@ -117,7 +117,11 @@ def _is_excluded(path: Path) -> bool:
         return True
     if path.name in EXCLUDED_NAMES:
         return True
-    if path.name.startswith("CODEX_"):
+    # These two tracked public harness documents are required by regression tests.
+    if path.name.startswith("CODEX_") and rel_posix not in {
+        "docs/CODEX_WORKFLOW.md",
+        "docs/CODEX_REVIEW_CHECKLIST.md",
+    }:
         return True
     if path.name.startswith(".env.") and path.name != ".env.example":
         return True
