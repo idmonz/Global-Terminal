@@ -1,3 +1,4 @@
+import { Brief55 } from "./ResearchLens";
 import { useState, useId, useEffect } from "react";
 import {
   ArrowUpRight,
@@ -325,6 +326,7 @@ export function Home({ d }: { d: Desk }) {
               ))}
             </div>
           )}
+          <Brief55 d={d}/>
           <a className="launch54" href="?mode=fixture&research=4">
             <small>{l("MY STRATEGIES","내 전략")} / SIM</small>
             <strong>{l("Formula Studio","수식 스튜디오")} ↗</strong>

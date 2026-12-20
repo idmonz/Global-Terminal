@@ -23,7 +23,8 @@ import { QuantChart, fmt, colors, type Graph, type Tick } from "./QuantChart";
 import "./quant.css";
 
 type Spec = {
-  schema: "4.0.0";
+  schema: "4.0.0" | "4.1.0";
+  modules?: Record<string, string>;
   title: string;
   symbol: string;
   history: string;
@@ -58,6 +59,7 @@ type Entry = {
   warmup: string;
 };
 type Catalog = {
+  registry41: { items: Record<string, Entry>; implementation: string };
   registry: { items: Record<string, Entry>; implementation: string };
   policy: Record<string, number>;
   bounds: Record<string, [number, number]>;
@@ -219,6 +221,23 @@ export default function QuantDesk({ d }: { d: Desk }) {
       setData(cat);
       const url = new URLSearchParams(location.search);
       const v = defaultSpec(cat);
+      if (url.get("engine") === "41") {
+        v.schema = "4.1.0";
+        const instrument = url.get("instrument");
+        if (instrument && ["BTCUSDT", "ETHUSDT", "SOLUSDT"].includes(instrument)) {
+          v.symbol = instrument;
+          const n = Number(url.get("period"));
+          if ([5, 10, 20, 50].includes(n)) {
+            v.title = "Hourly close · " + n;
+            v.formulas = {
+              price1: "align(h1(close))",
+              baseline: "align(h1(sma(close," + n + ")))",
+              entry: "price1 > baseline",
+              exit: "price1 <= baseline",
+            };
+          }
+        }
+      }
       edit(v);
       if (url.get("run")) {
         await openJob(cat, url.get("run")!, url.has("at") ? Number(url.get("at")) : undefined);
@@ -228,7 +247,10 @@ export default function QuantDesk({ d }: { d: Desk }) {
         const g: Study = await api("preview", { spec: v }, c.signal);
         if (!c.signal.aborted) {
           check(g);
-          select(g.rows.length - 1);
+          const match = g.rows.findIndex((r) => r.t === Number(url.get("cursor")));
+          select(match >= 0 ? match : g.rows.length - 1);
+          if (url.has("cursor") && match < 0)
+            fail("Requested hour outside 1,440-bar preview. Showing latest preview close.");
         }
       }
     }
@@ -296,7 +318,9 @@ export default function QuantDesk({ d }: { d: Desk }) {
           v.policy[k] === prior.policy[k] ? [] : [[k, String(prior.policy[k]), String(v.policy[k])]],
         ),
       );
-  const meta = c.registry.items[hint];
+  const libraryVersion = v.schema === "4.1.0" ? c.registry41 : c.registry;
+  const activeHint = libraryVersion.items[hint] ? hint : "ema";
+  const meta = libraryVersion.items[activeHint];
   const names = Object.keys(meta.ports);
   function draft(next: Spec, record = true) {
     if (record) {
@@ -332,7 +356,7 @@ export default function QuantDesk({ d }: { d: Desk }) {
     });
   }
   function pickExample(key: string) {
-    const next = { ...defaultSpec(c, key), symbol: v.symbol, history: v.history };
+    const next = { ...defaultSpec(c, key), schema: v.schema, symbol: v.symbol, history: v.history };
     draft(next);
     goto("Studio");
     show("Builder");
@@ -346,7 +370,7 @@ export default function QuantDesk({ d }: { d: Desk }) {
   }
   function indicator(k: string) {
     help(k);
-    const e = c.registry.items[k];
+    const e = libraryVersion.items[k];
     setPort(Object.keys(e.ports).find((p) => e.example.endsWith("." + p)) || "value");
     formula(e.example);
   }
@@ -394,6 +418,21 @@ export default function QuantDesk({ d }: { d: Desk }) {
   const full = job?.status === "complete";
   const stage = (
     <div className="qt-stage">
+      {view === "Markets" && (
+        <a
+          className="fi-go"
+          href={
+            "?mode=fixture&desk=Markets&layout=Strategy&lens=" +
+            v.symbol.slice(0, 3).toLowerCase() +
+            "&asOf=" +
+            (selected?.t ?? d.end)
+          }
+          target="_blank"
+          rel="noopener"
+        >
+          Research lens · 1h SIM / separate source ↗
+        </a>
+      )}
       <div className="qt-row">
         <strong>
           {v.symbol} <small>15m · SIM</small>
@@ -538,7 +577,7 @@ export default function QuantDesk({ d }: { d: Desk }) {
         />
       </label>
       <div className="qt-list">
-        {Object.entries(c.registry.items)
+        {Object.entries(libraryVersion.items)
           .filter(([k, x]) => (k + " " + x.category).toLowerCase().includes(find.toLowerCase()))
           .map(([k, x]) => (
             <button key={k} aria-pressed={hint === k} onClick={() => indicator(k)}>
@@ -1127,7 +1166,9 @@ export default function QuantDesk({ d }: { d: Desk }) {
       </header>
       <div className="qt-top">
         <div>
-          <small>ORBIT　 /　 {l("Strategy research", "전략 연구")}　 /　 4.0</small>
+          <small>
+            ORBIT　 /　 {l("Strategy research", "전략 연구")}　 /　 {v.schema}
+          </small>
           <input
             aria-label="Strategy title"
             value={v.title}
@@ -1140,6 +1181,30 @@ export default function QuantDesk({ d }: { d: Desk }) {
             <Plus />
             {l("Blank", "새 전략")}
           </button>
+          {v.schema === "4.0.0" ? (
+            <button disabled={!!busy} onClick={() => draft({ ...v, schema: "4.1.0" })}>
+              Copy to 4.1
+            </button>
+          ) : (
+            <button
+              disabled={!!busy}
+              onClick={() =>
+                draft({
+                  ...v,
+                  title: "Relative momentum",
+                  modules: { fn_gap: "ema(src,length) - sma(src,length)" },
+                  formulas: {
+                    relative: "close / eth_close()",
+                    pulse: "fn_gap(relative,12)",
+                    entry: "vote(3, pulse>0, close>open, volume>0, rsi(close,14)>50)",
+                    exit: "pulse<0",
+                  },
+                })
+              }
+            >
+              4.1 module
+            </button>
+          )}
           <select
             aria-label="Template"
             value=""

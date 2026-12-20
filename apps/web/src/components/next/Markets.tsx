@@ -9,6 +9,7 @@ type Branch = Revision & {
     affected: unknown[];
   };
 };
+import { route55 } from "./ResearchLens";
 import { Chart } from "./Runtime";
 export default function Markets({ d }: { d: Desk }) {
   return <Market key={JSON.stringify(d.p)} d={d} />;
@@ -82,6 +83,16 @@ function Market({ d }: { d: Desk }) {
           <small>
             SIM · {asset.currency} · {asset.kind} / {frame}
           </small>
+          <a
+            className="fi-go"
+            href={route55(
+              asset.kind === "crypto" ? asset.symbol.slice(0, 3).toLowerCase() : "aur-us",
+              "Market",
+              p.t,
+            )}
+          >
+            {l("Research lens", "연결 분석")} ↗
+          </a>
           {tf.map((x) => (
             <button
               key={x}
@@ -122,10 +133,9 @@ function Market({ d }: { d: Desk }) {
             }
           />
         )}
-        {last &&
-          p.t - last[0] >= ({ "1d": 86400, "4h": 14400, "1h": 3600, "15m": 900 }[frame] || 900) && (
-            <p role="alert">STALE · {stamp(last[0])}</p>
-          )}
+        {last && p.t - last[0] >= ({ "1d": 86400, "4h": 14400, "1h": 3600, "15m": 900 }[frame] || 900) && (
+          <p role="alert">STALE · {stamp(last[0])}</p>
+        )}
         <div className="row wrap line">
           {[
             l("Candles", "캔들"),

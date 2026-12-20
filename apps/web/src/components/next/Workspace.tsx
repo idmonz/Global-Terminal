@@ -22,6 +22,7 @@ import Studio from "./Studio";
 import Markets from "./Markets";
 import { Lab, Memory, Copilot, Portfolio } from "./Research";
 import World from "./World";
+import Intelligence from "./ResearchLens";
 import QuantDesk from "./QuantDesk";
 import HistoryDesk from "./HistoryDesk";
 import type { Spec } from "./model";
@@ -50,6 +51,7 @@ const empty: Place = {
 export default function Workspace({ data, account }: { data: DeskData; account: boolean }) {
   const r = useRadar(account, false, true),
     s = r.snapshot as unknown as Snapshot | null;
+  const [lens, setLens] = useState(false);
   const [quant, setQuant] = useState(false);
   const [long, mode] = useState<{ initial?: Spec } | null>(null);
   useEffect(() => {
@@ -69,6 +71,7 @@ export default function Workspace({ data, account }: { data: DeskData; account: 
       mode({ initial: (e as CustomEvent).detail || undefined });
     }
     function pop() {
+      setLens(new URLSearchParams(location.search).has("lens"));
       setQuant(new URLSearchParams(location.search).get("research") === "4");
       mode(new URLSearchParams(location.search).get("history") === "60k" ? {} : null);
     }
@@ -94,6 +97,7 @@ export default function Workspace({ data, account }: { data: DeskData; account: 
       window.dispatchEvent(new CustomEvent("orbit-flush", { detail: () => go(view, next, replace) }));
       return;
     }
+    setLens(false);
     const v = { ...p, view, origin: view === p.view ? p.origin : p.view, ...next };
     if (!Number.isFinite(v.t) || v.t > end || v.t <= start || v.t % 900) return;
     const u = new URL(location.href);
@@ -257,42 +261,46 @@ export default function Workspace({ data, account }: { data: DeskData; account: 
           </button>
         </div>
       </header>
-      <div className="bar row">
-        <a className="q54link" href="?mode=fixture&research=4">{l("Formula Studio","수식 스튜디오")} ↗</a>
-        <button onClick={() => window.dispatchEvent(new CustomEvent("orbit-long"))}>60k ↗</button>
-        {qa && <small>ICT GOLD · SIM</small>}
-        {p.view !== "Home" && (
-          <button aria-label="Back" onClick={() => (history.state?.orbit ? history.back() : go("Home"))}>
-            <Undo2 />
-          </button>
-        )}
-        <em>SIM · {l("Local", "로컬")}</em>
-        <b>{p.symbol}</b>
-        <span>{p.tf}</span>
-        {version && (
-          <button onClick={() => go("Studio")}>
-            {version.spec.title} · v{version.spec.version}
-          </button>
-        )}
-        {p.revision && <strong>{l("Revision", "정정본")}</strong>}
-        <span className="push" />
-        <input
-          aria-label="UTC"
-          type="datetime-local"
-          value={iso(p.t)}
-          min={iso(start + 900)}
-          max={iso(end)}
-          step="900"
-          onChange={(e) => {
-            const t = epoch(e.target.value + "Z");
-            if (t % unit(version?.spec.cadence || "15m") === 0) go(p.view, { t, experiment: null });
-          }}
-        />
-        UTC
-        <span className="wide">
-          {account ? l("Account", "계정") : l("Guest", "게스트")}　/　{l("Synthetic", "합성")}
-        </span>
-      </div>
+      {!(lens && p.view === "Markets") && (
+        <div className="bar row">
+          <a className="q54link" href="?mode=fixture&research=4">
+            {l("Formula Studio", "수식 스튜디오")} ↗
+          </a>
+          <button onClick={() => window.dispatchEvent(new CustomEvent("orbit-long"))}>60k ↗</button>
+          {qa && <small>ICT GOLD · SIM</small>}
+          {p.view !== "Home" && (
+            <button aria-label="Back" onClick={() => (history.state?.orbit ? history.back() : go("Home"))}>
+              <Undo2 />
+            </button>
+          )}
+          <em>SIM · {l("Local", "로컬")}</em>
+          <b>{p.symbol}</b>
+          <span>{p.tf}</span>
+          {version && (
+            <button onClick={() => go("Studio")}>
+              {version.spec.title} · v{version.spec.version}
+            </button>
+          )}
+          {p.revision && <strong>{l("Revision", "정정본")}</strong>}
+          <span className="push" />
+          <input
+            aria-label="UTC"
+            type="datetime-local"
+            value={iso(p.t)}
+            min={iso(start + 900)}
+            max={iso(end)}
+            step="900"
+            onChange={(e) => {
+              const t = epoch(e.target.value + "Z");
+              if (t % unit(version?.spec.cadence || "15m") === 0) go(p.view, { t, experiment: null });
+            }}
+          />
+          UTC
+          <span className="wide">
+            {account ? l("Account", "계정") : l("Guest", "게스트")}　/　{l("Synthetic", "합성")}
+          </span>
+        </div>
+      )}
       {r.pending && (
         <div role="status" className="toast">
           {l("Working", "처리 중")} · {r.pending}
@@ -321,6 +329,8 @@ export default function Workspace({ data, account }: { data: DeskData; account: 
           )}
           <button onClick={() => go("Home", detached)}>{l("Reset context", "선택 초기화")}</button>
         </section>
+      ) : lens && p.view === "Markets" ? (
+        <Intelligence d={d!} />
       ) : (
         <View d={d!} />
       )}

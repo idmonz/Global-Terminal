@@ -789,6 +789,7 @@ function Positions({ d, book, select }: { d: Desk; book?: Book; select: (v: stri
     <main className="split">
       <section className="pad">
         <div className="row wrap">
+          <a className="fi-go" href="?mode=fixture&desk=Markets&lens=aur-us&layout=Portfolio">FX exposure · SIM ↗</a>
           <button aria-pressed={!book} onClick={() => select(null)}>
             Demo
           </button>
