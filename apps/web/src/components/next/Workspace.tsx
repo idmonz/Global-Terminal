@@ -22,6 +22,7 @@ import Studio from "./Studio";
 import Markets from "./Markets";
 import { Lab, Memory, Copilot, Portfolio } from "./Research";
 import World from "./World";
+import QuantDesk from "./QuantDesk";
 import HistoryDesk from "./HistoryDesk";
 import type { Spec } from "./model";
 const labels = [
@@ -49,6 +50,7 @@ const empty: Place = {
 export default function Workspace({ data, account }: { data: DeskData; account: boolean }) {
   const r = useRadar(account, false, true),
     s = r.snapshot as unknown as Snapshot | null;
+  const [quant, setQuant] = useState(false);
   const [long, mode] = useState<{ initial?: Spec } | null>(null);
   useEffect(() => {
     function open(e: Event) {
@@ -67,6 +69,7 @@ export default function Workspace({ data, account }: { data: DeskData; account: 
       mode({ initial: (e as CustomEvent).detail || undefined });
     }
     function pop() {
+      setQuant(new URLSearchParams(location.search).get("research") === "4");
       mode(new URLSearchParams(location.search).get("history") === "60k" ? {} : null);
     }
     const timer = setTimeout(pop, 0);
@@ -198,6 +201,7 @@ export default function Workspace({ data, account }: { data: DeskData; account: 
             (e) => e.key === p.experiment && e.version === p.version && e.revision === p.revision,
           )) ||
         (p.revision && !s?.research.revisions.some((v) => v.key === p.revision && v.version === p.version)));
+  if (quant && s && asset) return <QuantDesk d={d!} />;
   if (long && s && asset)
     return (
       <HistoryDesk
@@ -254,6 +258,7 @@ export default function Workspace({ data, account }: { data: DeskData; account: 
         </div>
       </header>
       <div className="bar row">
+        <a className="q54link" href="?mode=fixture&research=4">{l("Formula Studio","수식 스튜디오")} ↗</a>
         <button onClick={() => window.dispatchEvent(new CustomEvent("orbit-long"))}>60k ↗</button>
         {qa && <small>ICT GOLD · SIM</small>}
         {p.view !== "Home" && (

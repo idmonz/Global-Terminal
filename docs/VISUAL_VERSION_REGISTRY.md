@@ -134,3 +134,9 @@ Local SIM, 87 accepted PNGs in review_workspace/phasenext51_visual. Use node app
 ## ORBIT NEXT 5.3 · local research
 
 Run npm.cmd --prefix apps/web run visual:phase53 with the isolated ICT QA pair on 3482/8052 per NEXT53_INTEGRATED_QA.md. The summary and original captures are in review_workspace/phase53_visual. The separate Visual Review contains the six-width 5.2.1 comparison and the local SIM study. Participant, hardware phone and owner approval are outstanding.
+
+## ORBIT NEXT 5.4 · UX-07
+
+Run `npm.cmd --prefix apps/web run visual:phase54` using local isolated QA (see docs/NEXT54_UX07_REVIEW.md).
+The recording is in `review_workspace/phase54_visual/summary.json`. Test the compiled study, persisted replay and citation with synthetic inputs.
+Real-device and participant validation remain separate.

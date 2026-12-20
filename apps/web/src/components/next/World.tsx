@@ -9,6 +9,7 @@ export default function World({ d }: { d: Desk }) {
     scene = useRef<ReturnType<typeof mountScene> | null>(null);
   const [space, set] = useState<boolean | null>(null),
     [err, fail] = useState(""),
+    [distance, radius] = useState(3.25),
     [layers, open] = useState(true),
     [panel, show] = useState(true),
     [skip, toggle] = useState<string[]>([]),
@@ -20,10 +21,15 @@ export default function World({ d }: { d: Desk }) {
         .sort((a, b) => epoch(b.available) - epoch(a.available)),
     [data, p.t, skip],
   );
+  const grid = distance <= 2.5 ? 5 : distance < 3.25 ? 10 : distance <= 4 ? 20 : 40;
+  function zoom(by:number) {
+    scene.current?.zoom(by);
+    radius((v)=>Math.min(5,Math.max(1.6,v+by)));
+  }
   const regions = new Map<string, typeof events>();
   for (const e of events) {
     const key =
-      e.lat === null || e.lon === null ? "unlocated" : Math.floor(e.lat / 20) + "/" + Math.floor(e.lon / 20);
+      e.lat === null || e.lon === null ? "unlocated" : Math.floor(e.lat / grid) + "/" + Math.floor(e.lon / grid);
     regions.set(key, [...(regions.get(key) || []), e]);
   }
   const active = events.find((v) => v.id === p.event) || events.find((v) => v.lat !== null) || events[0];
@@ -32,9 +38,11 @@ export default function World({ d }: { d: Desk }) {
     go("World", { event }, true);
     show(true);
   };
+  const currentDistance = useRef(distance);
   const callback = useRef(choose);
   useEffect(() => {
     callback.current = choose;
+    currentDistance.current = distance;
   });
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -60,6 +68,7 @@ export default function World({ d }: { d: Desk }) {
           true,
         );
         scene.current.focus(host.current.dataset.focus || "");
+        scene.current.zoom(currentDistance.current-3.25);
       })
       .catch(() => {
         if (valid) {
@@ -119,9 +128,9 @@ export default function World({ d }: { d: Desk }) {
         </div>
         {space && (
           <div className="row">
-            <button onClick={() => scene.current?.zoom(-0.25)}>＋</button>
-            <button onClick={() => scene.current?.zoom(0.25)}>−</button>
-            <button onClick={() => scene.current?.reset()}>{l("Reset", "초기화")}</button>
+            <button onClick={() => zoom(-0.25)}>＋</button>
+            <button onClick={() => zoom(0.25)}>−</button>
+            <button onClick={() => {scene.current?.reset();radius(3.25)}}>{l("Reset", "초기화")}</button>
           </div>
         )}
         {err && <p>{err}</p>}
@@ -208,7 +217,7 @@ export default function World({ d }: { d: Desk }) {
               </p>
               <details className="line">
                 <summary>
-                  {l("Spatial groups", "공간 그룹")} · {regions.size} / 20°
+                  {l("Spatial groups", "공간 그룹")} · {regions.size} / {grid}°
                 </summary>
                 {[...regions].map(([key, group]) => (
                   <details key={key}>

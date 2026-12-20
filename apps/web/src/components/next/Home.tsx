@@ -325,6 +325,11 @@ export function Home({ d }: { d: Desk }) {
               ))}
             </div>
           )}
+          <a className="launch54" href="?mode=fixture&research=4">
+            <small>{l("MY STRATEGIES","내 전략")} / SIM</small>
+            <strong>{l("Formula Studio","수식 스튜디오")} ↗</strong>
+            <span>{l("Build a rule or resume a replay","새 조건 작성 또는 연구 이어보기")}</span>
+          </a>
           <button className="long53" onClick={() => window.dispatchEvent(new CustomEvent("orbit-long"))}>
             <em>STRATEGY RESEARCH　/　3.2</em>
             <strong>{l("Explore 625 days", "625일 탐색")} ↗</strong>
