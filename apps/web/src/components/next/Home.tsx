@@ -89,17 +89,17 @@ export function Trend({
 export function Universe({ d, full = false }: { d: Desk; full?: boolean }) {
   const { data, p, go, s, l } = d,
     watch = s.research.profile?.watchlist || [];
-  const assets = (
-    watch.length && !full ? watch.map((x) => data.instruments.find((a) => a.symbol === x)!) : data.instruments
-  ).filter(Boolean);
+  const watched = watch.length && !full ? watch.flatMap((x) => data.instruments.filter(a => a.symbol === x)) : [];
+  const assets = [...watched, ...data.instruments.filter(a => !watched.some(w => w.symbol === a.symbol))];
   return (
     <>
       <div className="row">
-        <h2>{!full && watch.length ? l("Watchlist", "관심 종목") : l("Universe", "전체 종목")}</h2>
+        <h2>{!full && watch.length ? l("Watchlist & markets", "관심 종목과 시장") : l("Universe", "전체 종목")}</h2>
         <small className="push">{l("Δ last completed bar", "직전 확정 봉 대비")}</small>
       </div>
       <small className="quote-caption">{l("Up to 40 bars · independent scales · SIM", "최대 40개 봉 · 종목별 독립 눈금 · 모의 데이터")}
         {p.revision && " · " + l("Original snapshot", "정정 전 원본")}</small>
+      <div className="universe-quotes">
       {assets.slice(0, full ? 16 : 6).map((a) => {
         const frame = a.series["15m"] ? p.tf : "1d",
           rows = bars(a, p.t, p.tf),
@@ -120,7 +120,7 @@ export function Universe({ d, full = false }: { d: Desk; full?: boolean }) {
             onClick={() => go("Markets", a.symbol === p.symbol ? {} : { ...detached, symbol: a.symbol })}
           >
             <b>
-              {a.symbol}
+              {a.symbol}{!full && watch.includes(a.symbol) && <span className="home57-watched" title={l("Watchlist", "관심 종목")} aria-label={l("Watchlist", "관심 종목")}><Star /></span>}
               <small>
                 {a.currency} · {a.series["15m"] ? p.tf : "1d"}
               </small>
@@ -132,6 +132,7 @@ export function Universe({ d, full = false }: { d: Desk; full?: boolean }) {
           </button>
         );
       })}
+      </div>
     </>
   );
 }
@@ -289,7 +290,16 @@ function priority(d: Desk) {
         Number(b.pinned) - Number(a.pinned) || Number(w.includes(b.symbol)) - Number(w.includes(a.symbol)),
     );
 }
+type HomeDensity = "auto" | "compact" | "comfortable";
+function readHomeDensity(): HomeDensity {
+  if (typeof window === "undefined") return "auto";
+  try {
+    const value = sessionStorage.getItem("orbit.home.density");
+    return value === "compact" || value === "comfortable" ? value : "auto";
+  } catch { return "auto"; }
+}
 export function Home({ d }: { d: Desk }) {
+  const [density, setDensity] = useState<HomeDensity>(readHomeDensity);
   const { s, data, p, l, go } = d,
     profile = s.research.profile,
     a = s.items.filter((x) => x.enabled && (!x.cursor || x.cursor <= p.t)),
@@ -298,20 +308,35 @@ export function Home({ d }: { d: Desk }) {
     active = s.items.find((v) => v.id === first?.activation) || a[0],
     items = data.events
       .filter((e) => epoch(e.available) <= p.t)
-      .sort((a, b) => epoch(b.available) - epoch(a.available));
+      .sort((a, b) => epoch(b.available) - epoch(a.available)),
+    previewFrame = d.asset.series["15m"] ? p.tf : "1d",
+    pricePreview = p.revision ? [] : bars(d.asset, p.t, previewFrame).slice(-90),
+    previewCloses = pricePreview.map(v => v[4] / 100);
   return (
-    <main className="home home56">
-      <div className="stack">
+    <main className="home home56 home57" data-density={density}>
         <section className="box home56-primary">
           <div className="row home56-top">
             <em>
               <ScanRadar /> {l("Attention", "확인할 신호")} /
               {p.t === d.end ? s.attentionCount : attention.length}
             </em>
-            <button className="push" onClick={() => go("Profile")}>
-              {profile?.method || l("Set profile", "프로필 설정")} <ArrowUpRight />
-            </button>
+            <div className="row home57-top-actions">
+              <select aria-label={l("Content density", "정보 밀도")} value={density} onChange={(e) => {
+                const value = e.target.value as HomeDensity;
+                setDensity(value);
+                try { sessionStorage.setItem("orbit.home.density", value); } catch {}
+              }} title={l("Content density", "정보 밀도")}>
+                <option value="auto">{l("Auto density", "자동 밀도")}</option>
+                <option value="compact">{l("Compact", "간결하게")}</option>
+                <option value="comfortable">{l("Comfortable", "여유롭게")}</option>
+              </select>
+              <button onClick={() => go("Profile")}>
+                {profile?.method || l("Set profile", "프로필 설정")} <ArrowUpRight />
+              </button>
+            </div>
           </div>
+          <div className="home57-primary-body">
+          <div className="home57-intro">
           <div className="home56-hero">
             <div>
               <small className="home56-brand">ORBIT · {l("Personal intelligence", "개인 투자 연구")}</small>
@@ -340,6 +365,8 @@ export function Home({ d }: { d: Desk }) {
               ))}
             </div>
           )}
+          </div>
+          <div className="home57-actions">
           <div className="home56-launches">
             <a className="launch54 home56-launch" href="?mode=fixture&research=4">
               <small>{l("Design a strategy", "전략 설계")}</small>
@@ -352,11 +379,12 @@ export function Home({ d }: { d: Desk }) {
               <span>60,000 × 15m · BTC / ETH / SOL · SIM</span>
             </button>
           </div>
+          <div className="home57-footer">
           {!first && (
-            <p>
+            <p className="home57-quiet">
               {l(
-                "No new observations. Historical replays stay in the audit timeline.",
-                "새로 확인할 신호가 없습니다. 지난 연구는 이력에서 볼 수 있습니다.",
+                "No new signals · past replays in Memory.",
+                "새 신호 없음 · 지난 연구는 기록에서 확인",
               )}
             </p>
           )}
@@ -367,87 +395,21 @@ export function Home({ d }: { d: Desk }) {
             </button>
             {!profile && <button onClick={() => go("Profile")}>{l("Personalize", "연구 환경 설정")}</button>}
           </div>
+          </div>
+          </div>
+          </div>
           {attention.slice(0, 3).map((e) => (
             <Change key={e.id} d={d} e={e} inbox />
           ))}
         </section>
-        <section className="box home56-log">
-          <div className="row">
-            <Layers />
-            <h2>{l("Research log", "연구 일지")}</h2>
-            <button className="push" onClick={() => go("Memory")}>
-              {l("Memory", "기록")} <ArrowUpRight />
-            </button>
-          </div>
-          {s.items.length ? (
-            s.items
-              .filter((x) => !x.cursor || x.cursor <= p.t)
-              .slice(0, 4)
-              .map((x) => (
-                <button
-                  className="line row"
-                  key={x.id}
-                  onClick={() => go("Radar", { ...pick(x.version), activation: x.id })}
-                >
-                  <b>{x.symbol}</b>
-                  {x.strategy}
-                  <small className="push">
-                    {x.lifecycle} · {x.state}
-                  </small>
-                </button>
-              ))
-          ) : (
-            <p>{l("No activated versions", "활성화된 버전이 없습니다.")}</p>
-          )}
-          <small>
-            {l("Research time (SIM)", "모의 연구 기준 시각")} · {stamp(p.t)} UTC
-          </small>
-          {p.revision ? (
-            <p>
-              {l(
-                "Original snapshot preview hidden · see revision on chart",
-                "정정 자료는 시장 차트에서 확인하세요.",
-              )}
-            </p>
-          ) : (
-            <Trend
-              large
-              description={p.symbol + " · " + p.tf + " · " + l("Last 90 bars, individual scale (SIM)", "최근 최대 90개 봉, 독립 눈금 (모의)")}
-              values={bars(d.asset, p.t, p.tf).slice(-90).map((v) => v[4])}
-              times={bars(d.asset, p.t, p.tf).slice(-90).map((v) => v[0])}
-              gapSeconds={unit(d.asset.series["15m"] ? p.tf : "1d")}
-            />
-          )}
-          <button onClick={() => go("Markets")}>
-            {p.symbol} · {p.tf} <ArrowUpRight />
-          </button>
-        </section>
-      </div>
       <section className="box home56-market">
         <Universe d={d} />
-      </section>
-      <section className="box home56-related">
-        <Brief55 d={d} />
-        <h2>
-          <Globe2 /> {l("World scenarios", "세계 시나리오")}
-        </h2>
-        {items.slice(0, 4).map((e) => (
-          <button className="line row" key={e.id} onClick={() => go("World", { event: e.id })}>
-            <span>
-              {e.title}
-              <small>
-                {e.region} · {e.available.slice(5, 10)}
-              </small>
-            </span>
-            <ArrowUpRight className="push" />
-          </button>
-        ))}
       </section>
       <section className="box cop home56-cop">
         <em>
           <AudioLines /> GLOBAL COPILOT
         </em>
-        <h2>{l("What changed?", "무엇이 달라졌나요?")}</h2>
+        <h2 className="home57-cop-title">{l("What changed?", "무엇이 달라졌나요?")}</h2>
         <p>{l("Evidence summary · AI model not connected", "연구 근거 요약 · AI 모델 미연결")}</p>
         {active ? (
           <>
@@ -481,11 +443,92 @@ export function Home({ d }: { d: Desk }) {
           SIM · {l("Synthetic only", "모의 데이터")}
           <small>{l("Live data awaiting approval", "실시간 데이터 연결 승인 대기")}</small>
         </div>
+        <button className="row line home57-cop-link" onClick={() => go("Copilot")}>
+          <span>{l("Open Copilot", "코파일럿 열기")}</span><ArrowUpRight className="push" />
+        </button>
         <button className="row line home56-portfolio" onClick={() => go("Portfolio")}>
           <span><b>Portfolio X-Ray</b><small>{s.research.portfolios?.[0]?.name || l("Add holdings", "보유 자산 입력")}</small></span>
           <ArrowUpRight className="push" />
         </button>
       </section>
+      <section className="box home56-related">
+        <div className="home57-connection-group">
+          <h2>{l("Connected intelligence", "연결 정보")}</h2>
+          <Brief55 d={d} heading={false} />
+        </div>
+        <div className="home57-world-group">
+        <h2>
+          <Globe2 /> {l("World scenarios", "세계 시나리오")}
+        </h2>
+        {items.slice(0, 12).map((e, index) => (
+          <button className={"line row" + (index >= 8 ? " home57-world-extra-xl" : index >= 6 ? " home57-world-extra-lg" : index >= 4 ? " home57-world-extra" : "")} key={e.id} onClick={() => go("World", { event: e.id })}>
+            <span>
+              {e.title}
+              <small>
+                {e.region} · {e.available.slice(5, 10)}
+              </small>
+            </span>
+            <ArrowUpRight className="push" />
+          </button>
+        ))}
+        {!items.length && <p>{l("No scenarios at this time", "해당 시점의 시나리오 없음")}</p>}
+        <button className="home57-world-link" onClick={() => go("World")}>{l("Open World", "세계 지도 열기")} <ArrowUpRight /></button>
+        </div>
+      </section>
+        <section className="box home56-log">
+          <div className="row">
+            <Layers />
+            <h2>{l("Research log", "연구 일지")}</h2>
+            <button className="push" onClick={() => go("Memory")}>
+              {l("Memory", "기록")} <ArrowUpRight />
+            </button>
+          </div>
+          {s.items.length ? (
+            s.items
+              .filter((x) => !x.cursor || x.cursor <= p.t)
+              .slice(0, 4)
+              .map((x) => (
+                <button
+                  className="line row"
+                  key={x.id}
+                  onClick={() => go("Radar", { ...pick(x.version), activation: x.id })}
+                >
+                  <b>{x.symbol}</b>
+                  {x.strategy}
+                  <small className="push">
+                    {x.lifecycle} · {x.state}
+                  </small>
+                </button>
+              ))
+          ) : (
+            <p>{l("No activated versions", "활성화된 버전이 없습니다.")}</p>
+          )}
+          <small>
+            {l("Research time (SIM)", "모의 연구 기준 시각")} · {stamp(p.t)} UTC
+          </small>
+          <div className="home57-preview">
+            <div className="row home57-preview-title">
+              <b>{l("Selected market", "선택 시장")} · {p.symbol}</b>
+              <small className="push">{previewFrame} · {d.asset.currency} · SIM</small>
+            </div>
+            {p.revision ? (
+              <p>{l("Original snapshot preview hidden · see revision on chart", "정정 자료는 시장 차트에서 확인하세요.")}</p>
+            ) : pricePreview.length ? (
+              <>
+                <div className="home57-preview-metrics">
+                  <div><small>{l("Last close", "최근 종가")}</small><strong>{fmt(pricePreview.at(-1)![4] / 100)}</strong></div>
+                  <div><small>{l("Close range", "종가 범위")}</small><b>{fmt(Math.min(...previewCloses))} – {fmt(Math.max(...previewCloses))}</b></div>
+                </div>
+                <Trend large description={p.symbol + " · " + previewFrame + " · " + d.asset.currency + " · " + l("Last completed bars, individual scale (SIM)", "최근 확정 봉, 독립 눈금 (모의)")}
+                  values={previewCloses} times={pricePreview.map(v => v[0])} gapSeconds={unit(previewFrame)} />
+                <small className="home57-preview-asof">{pricePreview.length} {l("bars", "봉")} · {stamp(pricePreview.at(-1)![0])} UTC · {l("Independent scale", "독립 눈금")}</small>
+              </>
+            ) : <p>{l("No observations", "관측 데이터 없음")}</p>}
+          </div>
+          <button className="home57-chart-link" onClick={() => go("Markets")}>
+            {l("Open market chart", "시장 차트 열기")} <ArrowUpRight />
+          </button>
+        </section>
     </main>
   );
 }

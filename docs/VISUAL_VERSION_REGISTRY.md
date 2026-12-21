@@ -145,3 +145,7 @@ Real-device and participant validation remain separate.
 
 Run `npm.cmd --prefix apps/web run visual:phase55` against isolated SIM as described in docs/NEXT55_INTEGRATED_QA.md.
 The 48 views and raw interactions are written to review_workspace/phase55_visual. Phone widths use Chrome emulation.
+
+## ORBIT NEXT 5.7 · Adaptive Home density
+
+Run `npm --prefix apps/web run visual:phase57` after production build with Python and Chromium available. Eight viewports, density preferences, adaptive World content, Korean light, keyboard and connected navigation are verified against a synthetic temporary API. See NEXT57_ADAPTIVE_DENSITY.md for dimensions, metrics, and limits. No production phase promotion or live-provider change.

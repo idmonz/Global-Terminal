@@ -112,10 +112,10 @@ function Spark({ rows, currency }: { rows: Point[]; currency: string }) {
     </svg>
   ) : <span className="fi-spark" aria-label={desc}>—</span>;
 }
-export function Brief55({ d }: { d: Desk }) {
+export function Brief55({ d, heading = true }: { d: Desk; heading?: boolean }) {
   return (
     <div className="fi-brief">
-      <small>{d.l("Connected intelligence", "연관 시장 정보")}</small>
+      {heading && <small>{d.l("Connected intelligence", "연관 시장 정보")}</small>}
       <small>{d.l("Up to 72 hours · independent scales · SIM", "최대 72시간 · 종목별 독립 눈금 · 모의 데이터")}</small>
       {["aur-us", "tide", "oil"].map((id) => {
         const a = assets.get(id)!,
