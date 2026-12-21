@@ -1,0 +1,590 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ORBIT StrategySpec v3",
+  "description": "Structural validation only. Server enforces id uniqueness, depth, budget, cadence and units.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "3.0.0"
+    },
+    "strategy_id": {
+      "type": "string",
+      "pattern": "^rule-[a-z0-9-]{1,26}$"
+    },
+    "title": {
+      "type": "string",
+      "pattern": "^[가-힣A-Za-z0-9 _-]{1,50}$"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32
+    },
+    "symbol": {
+      "enum": [
+        "BTCUSDT",
+        "ETHUSDT",
+        "SOLUSDT"
+      ]
+    },
+    "requires": {
+      "const": {
+        "venue": "SIM",
+        "product": "spot",
+        "native": "15m",
+        "unit": "ticks",
+        "tick": "0.01",
+        "availability": "closed",
+        "mode": "synthetic"
+      }
+    },
+    "cadence": {
+      "enum": [
+        "15m",
+        "1h",
+        "4h",
+        "1d"
+      ]
+    },
+    "root": {
+      "$ref": "#/$defs/node"
+    }
+  },
+  "required": [
+    "schema_version",
+    "strategy_id",
+    "title",
+    "version",
+    "symbol",
+    "requires",
+    "cadence",
+    "root"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "node": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+            },
+            "type": {
+              "const": "all"
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/node"
+              },
+              "minItems": 1,
+              "maxItems": 64
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "children"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+            },
+            "type": {
+              "const": "any"
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/node"
+              },
+              "minItems": 1,
+              "maxItems": 64
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "children"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+            },
+            "type": {
+              "const": "not"
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/node"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "children"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+            },
+            "type": {
+              "const": "compare"
+            },
+            "op": {
+              "enum": [
+                "above",
+                "below"
+              ]
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/scalar"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "op",
+            "children"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+            },
+            "type": {
+              "const": "cross"
+            },
+            "op": {
+              "enum": [
+                "above",
+                "below"
+              ]
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/scalar"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "op",
+            "children"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+            },
+            "type": {
+              "const": "state"
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/node"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "children"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+            },
+            "type": {
+              "const": "edge"
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/node"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "children"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+            },
+            "type": {
+              "const": "within"
+            },
+            "bars": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 96
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/node"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "bars",
+            "children"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+            },
+            "type": {
+              "const": "sequence"
+            },
+            "bars": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 96
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/node"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "bars",
+            "children"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "scalar": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+            },
+            "type": {
+              "const": "field_ref"
+            },
+            "unit": {
+              "const": "ticks"
+            },
+            "tf": {
+              "enum": [
+                "15m",
+                "1h",
+                "4h",
+                "1d"
+              ]
+            },
+            "field": {
+              "enum": [
+                "open",
+                "high",
+                "low",
+                "close"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "unit",
+            "tf",
+            "field"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+            },
+            "type": {
+              "const": "literal"
+            },
+            "unit": {
+              "const": "ticks"
+            },
+            "value": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "unit",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+            },
+            "type": {
+              "const": "indicator_ref"
+            },
+            "unit": {
+              "const": "ticks"
+            },
+            "tf": {
+              "enum": [
+                "15m",
+                "1h",
+                "4h",
+                "1d"
+              ]
+            },
+            "indicator": {
+              "enum": [
+                "EMA_WINDOWED_V1",
+                "SMA_V1",
+                "EMA_RECURSIVE_SMA_SEED_V1",
+                "CONFIRMED_PIVOT_HIGH_V1",
+                "CONFIRMED_PIVOT_LOW_V1"
+              ]
+            },
+            "period": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 20
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "unit",
+            "tf",
+            "indicator",
+            "period"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  "examples": [
+    {
+      "cadence": "15m",
+      "requires": {
+        "availability": "closed",
+        "mode": "synthetic",
+        "native": "15m",
+        "product": "spot",
+        "tick": "0.01",
+        "unit": "ticks",
+        "venue": "SIM"
+      },
+      "root": {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "field": "close",
+                    "id": "trend_close",
+                    "tf": "4h",
+                    "type": "field_ref",
+                    "unit": "ticks"
+                  },
+                  {
+                    "id": "trend_avg",
+                    "indicator": "EMA_RECURSIVE_SMA_SEED_V1",
+                    "period": 8,
+                    "tf": "4h",
+                    "type": "indicator_ref",
+                    "unit": "ticks"
+                  }
+                ],
+                "id": "trend",
+                "op": "above",
+                "type": "compare"
+              }
+            ],
+            "id": "regime",
+            "type": "state"
+          },
+          {
+            "children": [
+              {
+                "bars": 8,
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "field": "close",
+                        "id": "setup_close",
+                        "tf": "1h",
+                        "type": "field_ref",
+                        "unit": "ticks"
+                      },
+                      {
+                        "id": "setup_avg",
+                        "indicator": "SMA_V1",
+                        "period": 6,
+                        "tf": "1h",
+                        "type": "indicator_ref",
+                        "unit": "ticks"
+                      }
+                    ],
+                    "id": "setup",
+                    "op": "below",
+                    "type": "compare"
+                  }
+                ],
+                "id": "recent",
+                "type": "within"
+              },
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "field": "close",
+                        "id": "momentum_close",
+                        "tf": "1h",
+                        "type": "field_ref",
+                        "unit": "ticks"
+                      },
+                      {
+                        "id": "momentum_avg",
+                        "indicator": "EMA_RECURSIVE_SMA_SEED_V1",
+                        "period": 4,
+                        "tf": "1h",
+                        "type": "indicator_ref",
+                        "unit": "ticks"
+                      }
+                    ],
+                    "id": "momentum",
+                    "op": "above",
+                    "type": "compare"
+                  }
+                ],
+                "id": "exclude",
+                "type": "not"
+              }
+            ],
+            "id": "context",
+            "type": "any"
+          },
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "field": "close",
+                    "id": "trigger_close",
+                    "tf": "15m",
+                    "type": "field_ref",
+                    "unit": "ticks"
+                  },
+                  {
+                    "id": "trigger_avg",
+                    "indicator": "EMA_WINDOWED_V1",
+                    "period": 8,
+                    "tf": "15m",
+                    "type": "indicator_ref",
+                    "unit": "ticks"
+                  }
+                ],
+                "id": "trigger",
+                "op": "above",
+                "type": "cross"
+              }
+            ],
+            "id": "entry",
+            "type": "edge"
+          }
+        ],
+        "id": "root",
+        "type": "all"
+      },
+      "schema_version": "3.0.0",
+      "strategy_id": "rule-three-frame",
+      "symbol": "BTCUSDT",
+      "title": "Three frame research",
+      "version": 1
+    }
+  ]
+}

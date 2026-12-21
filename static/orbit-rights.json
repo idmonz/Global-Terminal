@@ -1,0 +1,39 @@
+{
+  "orbit-sim": {
+    "source": "ORBIT generator",
+    "terms_url": "scripts/export_orbit.py",
+    "version": "orbit-ohlcv-1",
+    "checked_at": "2026-12-15",
+    "auth": "none",
+    "access": true,
+    "display": true,
+    "store": true,
+    "cache": true,
+    "historical_replay": true,
+    "derived": true,
+    "redistribution": false,
+    "commercial": false,
+    "restrictions": "Local synthetic research only",
+    "evidence": "static/orbit-v1.json provenance",
+    "owner_status": "fixture_only"
+  },
+  "binance-spot": {
+    "source": "Binance Spot",
+    "terms_url": "https://www.binance.com/en/terms",
+    "api_terms_url": "https://www.binance.com/en/terms-api",
+    "version": null,
+    "checked_at": "2026-12-15",
+    "auth": "unverified for licensed access",
+    "access": null,
+    "display": null,
+    "store": null,
+    "cache": null,
+    "historical_replay": null,
+    "derived": null,
+    "redistribution": null,
+    "commercial": null,
+    "restrictions": "Region, account tier and scope unresolved",
+    "evidence": "https://developers.binance.com/docs/binance-spot-api-docs/rest-api/market-data-endpoints",
+    "owner_status": "BLOCKED_RIGHTS"
+  }
+}

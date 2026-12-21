@@ -76,6 +76,7 @@ from lib.identity_tenancy import (
     SessionManager,
     local_auth_enabled,
     validate_preference_body,
+    PROFILE_KEY, RESEARCH_KEY,
     validate_return_to,
 )
 from lib.research_operations import (
@@ -950,7 +951,7 @@ def capture_daily_brief_payload(
         "brief": envelope,
     }
 
-def create_app():
+def create_app(*, radar_path=None, radar_accounts=False):
     if FastAPI is None:
         return None
     app = FastAPI(
@@ -1679,11 +1680,22 @@ def create_app():
         response.delete_cookie(CSRF_COOKIE, path="/")
         return response
 
+    if radar_path is not None:
+        from backend.api.radar import attach
+        attach(app, radar_path, require_account_mutation, _IDENTITY_PREFERENCE_ADAPTER if radar_accounts else None)
+
+    def check_preference_scope(context, key):
+        if key.strip().lower() in (PROFILE_KEY, RESEARCH_KEY) and (
+            context.get("identity_provider") != "process-local-test" or not local_auth_enabled()
+        ):
+            raise HTTPException(status_code=403, detail="Profile requires a local test session.")
+
     @app.get("/api/account/preferences/{preference_key}")
     def account_preference_get(request: Request, preference_key: str):
         context = _account_context(request)
         if not context.get("authenticated"):
             raise HTTPException(status_code=401, detail="Authenticated session required.")
+        check_preference_scope(context, preference_key)
         try:
             preference = _IDENTITY_PREFERENCE_ADAPTER.get(context, preference_key)
         except ValueError as exc:
@@ -1701,8 +1713,9 @@ def create_app():
         body: dict[str, Any] = Body(default={}),
     ):
         context = require_account_mutation(request)
+        check_preference_scope(context, preference_key)
         try:
-            validated = validate_preference_body(body)
+            validated = validate_preference_body(body, preference_key)
             preference = _IDENTITY_PREFERENCE_ADAPTER.save(
                 context,
                 preference_key,
@@ -1736,6 +1749,7 @@ def create_app():
         expected_version: int,
     ):
         context = require_account_mutation(request)
+        check_preference_scope(context, preference_key)
         try:
             preference = _IDENTITY_PREFERENCE_ADAPTER.get(context, preference_key)
             if not preference:

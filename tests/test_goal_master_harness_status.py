@@ -45,3 +45,11 @@ def test_repo_skills_have_minimal_valid_frontmatter_and_workflows():
         assert "## Workflow" in text
         assert "TODO" not in text
 
+
+
+def test_public_harness_docs_are_packaged_without_private_codex_plans():
+    from scripts.build_release_zip import iter_release_files
+
+    names = {path.relative_to(ROOT).as_posix() for path in iter_release_files()}
+    assert {"docs/CODEX_WORKFLOW.md", "docs/CODEX_REVIEW_CHECKLIST.md"} <= names
+    assert "docs/CODEX_GOAL10B_TO_GOAL12E_REVIEW_PLAN.md" not in names

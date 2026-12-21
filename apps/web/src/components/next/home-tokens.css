@@ -1,0 +1,308 @@
+/* ORBIT original tokens: premium shell B; professional workspace density A.
+   Semantic colors reuse the existing dark/light palette. No third-party assets. */
+.nx, .qt54, .fi55 {
+  --orbit-space-1: 4px;
+  --orbit-space-2: 8px;
+  --orbit-space-3: 12px;
+  --orbit-space-4: 16px;
+  --orbit-space-5: 24px;
+  --orbit-space-6: 32px;
+  --orbit-radius-control: 8px;
+  --orbit-radius-panel: 14px;
+  --orbit-radius-hero: 20px;
+  --orbit-text-label: 12px;
+  --orbit-text-body: 14px;
+  --orbit-text-section: 18px;
+  --orbit-text-display: clamp(27px, 3vw, 42px);
+}
+/* Home adaptive workspace: complete rectangular tracks, no phantom spanning cells.
+   Dense and comfortable modes share semantic colors, content, and DOM order. */
+.nx .home.home56.home57 {
+  --desk-gap: 16px;
+  --desk-pad: 20px;
+  --desk-row: 48px;
+  --desk-line: 45px;
+  --desk-vspace: 12px;
+  --desk-launch: 104px;
+  --desk-hero: 112px;
+  --desk-chart: 136px;
+  --desk-text: 14px;
+  display: grid;
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-areas:
+    "primary primary primary primary primary market market market market cop cop cop"
+    "related related related related related log log log log log log log";
+  align-items: stretch;
+  align-content: start;
+  min-height: calc(100dvh - 96px);
+  gap: var(--desk-gap);
+  padding: clamp(12px, 1.5vw, 28px);
+}
+@media (min-width: 900px) and (max-height: 980px), (min-width: 1800px) and (max-height: 1150px) {
+  .nx .home.home56.home57[data-density="auto"] {
+    --desk-gap: 12px; --desk-pad: 16px; --desk-row: 40px;
+    --desk-line: 36px; --desk-vspace: 7px; --desk-launch: 85px;
+    --desk-hero: 88px; --desk-chart: 104px; --desk-text: 13px;
+  }
+}
+.nx .home.home56.home57[data-density="compact"] {
+  --desk-gap: 12px; --desk-pad: 16px; --desk-row: 40px;
+  --desk-line: 36px; --desk-vspace: 7px; --desk-launch: 85px;
+  --desk-hero: 88px; --desk-chart: 104px; --desk-text: 13px;
+}
+.nx .home57 > .box {
+  min-width: 0;
+  background: var(--sheet);
+  border-radius: var(--orbit-radius-panel);
+  padding: var(--desk-pad);
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--desk-vspace);
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+.nx .home57 > .box > *, .nx .home57 .row > * { min-width: 0; }
+.nx .home57 > .box h2 { margin: 0; font-size: 17px; }
+.nx .home57 > .box p {
+  margin: 0;
+  font-size: var(--desk-text);
+  line-height: 1.48;
+}
+.nx .home57 .home56-primary {
+  grid-area: primary;
+  border-radius: var(--orbit-radius-hero);
+  background: radial-gradient(ellipse at 88% 0%, var(--active), transparent 64%), var(--sheet);
+}
+.nx .home57 .home56-market { grid-area: market; }
+.nx .home57 .home56-related { grid-area: related; }
+.nx .home57 .home56-log { grid-area: log; }
+.nx .home.home56.home57 .home56-cop {
+  grid-area: cop;
+  background: linear-gradient(140deg, #173b34, #171f22 80%);
+}
+.nx .home57 .home56-top { justify-content: space-between; flex-wrap: wrap; }
+.nx .home57-top-actions { flex-wrap: wrap; justify-content: flex-end; flex: 0 1 auto; gap: 6px; margin-left: auto; }
+.nx .home57-top-actions > select {
+  border: 1px solid var(--edge); border-radius: var(--orbit-radius-control);
+  padding: 5px 8px; font-size: 12px; min-height: 32px;
+  background: var(--sheet); color: var(--ink); max-width: 100%; width: auto; min-width: 0; flex: 0 0 auto; inline-size: auto;
+}
+.nx .home57 .home57-primary-body, .nx .home57 .home57-intro, .nx .home57 .home57-actions {
+  display: grid;
+  align-content: start;
+  gap: var(--desk-vspace);
+  min-width: 0;
+}
+.nx .home57 .home56-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(72px, 24%);
+  align-items: center;
+  gap: var(--desk-vspace);
+  margin: 0;
+}
+.nx .home57 .home56-hero .orb { margin: 0; max-height: var(--desk-hero); filter: none; }
+.nx .home56-brand { color: var(--mint); font-size: var(--orbit-text-label); font-weight: 600; }
+.nx .home57 .home56-hero h1 {
+  font-size: clamp(25px, 3.5cqi + 10px, 40px);
+  line-height: 1.13; margin: 5px 0 0; overflow-wrap: anywhere;
+}
+.nx .home57 .home56-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--orbit-space-2);
+  border-block: 1px solid var(--edge);
+  padding: var(--desk-vspace) 0; margin: 0;
+}
+.nx .home57 .home56-metrics > div { display: grid; gap: 2px; }
+.nx .home57 .home56-metrics b { font-size: 22px; line-height: 1.15; font-weight: 550; font-variant-numeric: tabular-nums; }
+.nx .home56-launches {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: var(--desk-vspace);
+  margin: 0;
+  align-items: stretch;
+}
+.nx .home57 .home56-launch {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  align-content: start; align-items: start;
+  gap: 3px;
+  padding: clamp(9px, 2cqi, 14px);
+  width: 100%; min-width: 0; min-height: var(--desk-launch);
+  text-align: left; border: 1px solid var(--edge);
+  border-radius: 11px; background: var(--raised);
+  color: var(--ink); font-weight: 400; line-height: 1.35; overflow-wrap: anywhere;
+}
+.nx .home57 .home56-launch:hover { background: var(--active); border-color: var(--mint); }
+.nx .home57 .home56-launch strong {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  gap: 6px; font-size: clamp(15px, 2cqi + 5px, 18px); color: var(--ink); font-weight: 600;
+}
+.nx .home56-launch svg { flex: none; height: 16px; width: 16px; color: var(--mint); }
+.nx .home56-launch small, .nx .home56-launch span { color: var(--sub); font-size: var(--orbit-text-label); }
+.nx .home57-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--desk-vspace); }
+.nx .home57-footer .home57-quiet { flex: 1 1 205px; font-size: 12px; }
+.nx .home57-footer .cta { padding: 8px 12px; white-space: normal; }
+.nx .home57 .home56-market .universe-quotes {
+  display: grid; grid-auto-rows: minmax(var(--desk-row), 1fr);
+  flex: 1; align-content: start;
+}
+.nx .home57 .home56-market .quote {
+  grid-template-columns: minmax(0,1.02fr) minmax(0,.9fr) minmax(0,1.1fr) minmax(0,.7fr);
+  min-height: var(--desk-row); padding: 4px 0; font-size: 13px;
+  font-variant-numeric: tabular-nums; gap: 6px;
+}
+.nx .home57 .home56-market .quote > * { min-width: 0; }
+.nx .home57 .home56-market .quote b small { font-size: 11px; line-height: 1.25; }
+.nx .home57-watched { color: var(--mint); display: inline-flex; vertical-align: middle; margin-left: 4px; }
+.nx .home57-watched svg { width: 11px; height: 11px; }
+.nx .home57 .home56-market .micro { height: clamp(19px, 5cqi, 24px); }
+.nx .home57 .quote-caption { margin: 0; line-height: 1.35; }
+.nx .home57 .home56-market > .row { flex-wrap: wrap; }
+.nx .home57 .home56-market > .row small { font-size: 11px; }
+.nx .home57 .home57-connection-group, .nx .home57 .home57-world-group { min-width: 0; }
+.nx .home57 .home57-world-group h2 { margin-bottom: 6px; }
+.nx .home57 .fi-brief {
+  margin: 4px 0 0; padding: 0; border: 0;
+}
+.nx .home57 .fi-brief strong { color: var(--ink); font-weight: 550; }
+.nx .home57 .fi-brief a {
+  grid-template-columns: minmax(0,1.4fr) minmax(0,.9fr) minmax(52px,.65fr) 16px;
+  min-height: max(34px, calc(var(--desk-line) - 4px)); padding: 2px 0;
+  border-bottom: 1px solid var(--edge); border-radius: 0;
+  font-variant-numeric: tabular-nums;
+}
+.nx .home57 .fi-brief a > * { min-width: 0; }
+.nx .home57 .home57-world-group .line {
+  min-height: var(--desk-line); padding: 3px 0; font-size: 13px; line-height: 1.25;
+  align-items: center; gap: 6px;
+}
+.nx .home57 .home57-world-group .line small { font-size: 11px; line-height: 1.25; }
+.nx .home57 .home57-world-link { color: var(--mint); font-size: 12px; padding-inline: 0; }
+.nx .home57 .home57-world-group .home57-world-extra, .nx .home57 .home57-world-group .home57-world-extra-lg, .nx .home57 .home57-world-group .home57-world-extra-xl { display: none; }
+@media (min-width: 1800px) and (min-height: 1000px) {
+  .nx .home57 .home57-world-group .home57-world-extra { display: flex; }
+}
+@media (min-width: 1800px) and (min-height: 1050px) {
+  .nx .home57 .home57-world-group .home57-world-extra-lg { display: flex; }
+}
+@media (min-width: 2200px) and (min-height: 1200px) {
+  .nx .home57 .home57-world-group .home57-world-extra-xl { display: flex; }
+  .nx .home57 .home57-preview .trend { max-height: 535px; }
+}
+.nx .home57 .home56-log .line { padding: 6px 0; flex-wrap: wrap; }
+.nx .home57 .home56-log > .row { flex-wrap: wrap; }
+.nx .home57 .home57-preview {
+  border-top: 1px solid var(--edge);
+  padding-top: var(--desk-vspace); flex: 1;
+  display: flex; flex-direction: column; gap: 6px; min-width: 0;
+}
+.nx .home57 .home57-preview-title { flex-wrap: wrap; }
+.nx .home57 .home57-preview-metrics {
+  display: grid; grid-template-columns: 1fr;
+  gap: 6px; font-variant-numeric: tabular-nums;
+}
+.nx .home57 .home57-preview-metrics strong { color: var(--ink); font-size: clamp(19px, 6cqi, 27px); line-height: 1.25; font-weight: 600; }
+.nx .home57 .home57-preview-metrics b { font-weight: 500; font-size: 12px; }
+.nx .home57 .home57-preview .trend {
+  display: block; flex: 1 0 var(--desk-chart);
+  min-height: var(--desk-chart); max-height: 420px;
+  width: 100%; margin: 0; color: var(--mint);
+}
+.nx .home57 .home57-preview-asof { font-size: 11px; line-height: 1.35; }
+.nx .home57 .home57-chart-link { align-self: flex-start; color: var(--mint); padding-inline: 0; font-weight: 600; font-size: 12px; }
+.nx .home57 > .home56-cop .home57-cop-title { font-size: clamp(19px, 6cqi, 25px); }
+.nx .home57 .cop > .line { min-height: var(--desk-line); padding: var(--desk-vspace) 0; overflow-wrap: anywhere; }
+.nx .home57 .home56-portfolio { margin-top: 0; }
+.nx .home57 .home57-cop-link { font-weight: 600; color: var(--mint); }
+.nx .home57 :is(button,a,select):focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+.nx .bar .q54link { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.nx .bar .q54link svg { flex: none; width: 13px; height: 13px; }
+/* Width of the actual panel, not the document: controls and data recompose. */
+@container (min-width: 920px) {
+  .nx .home57 .home57-primary-body { grid-template-columns: minmax(0,1fr); align-content: space-between; gap: var(--desk-vspace); flex: 1; }
+  .nx .home57 .home56-hero h1 { font-size: clamp(32px,4cqi,42px); }
+  .nx .home57 .home56-hero { grid-template-columns: minmax(0,1fr) minmax(88px,18%); }
+}
+@container (min-width: 685px) {
+  .nx .home57 .home56-market .universe-quotes { grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 18px; grid-auto-rows: minmax(80px,1fr); align-content: stretch; }
+  .nx .home57 .home56-market .quote { grid-template-columns: minmax(0,1fr) minmax(0,.8fr); grid-template-rows: auto auto; align-content: center; gap: 4px 8px; padding: 8px 0; }
+  .nx .home57 .home56-market .quote b { grid-column: 1; grid-row: 1; }
+  .nx .home57 .home56-market .quote > span:nth-child(3) { grid-column: 2; grid-row: 1; }
+  .nx .home57 .home56-market .quote .micro { grid-column: 1; grid-row: 2; height: clamp(30px,5cqi,42px); }
+  .nx .home57 .home56-market .quote > span:nth-child(4) { grid-column: 2; grid-row: 2; }
+}
+@container (min-width: 690px) {
+  .nx .home57 .home57-preview-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@container (min-width: 390px) {
+  .nx .home57 .home57-preview-metrics { grid-template-columns: minmax(0,1fr) minmax(0,1.1fr); align-items: end; }
+}
+@container (max-width: 345px) {
+  .nx .home57 .home56-launches { grid-template-columns: minmax(0, 1fr); }
+  .nx .home57 .home56-hero { grid-template-columns: minmax(0,1fr) 72px; }
+  .nx .home57 .home56-market .quote { grid-template-columns: minmax(0,1fr) minmax(0,.7fr) minmax(0,1fr) minmax(0,.8fr); gap: 4px; font-size: 12px; }
+}
+@media (min-width: 1800px) {
+  .nx .home.home56.home57 { padding: clamp(18px,1.4vw,30px); }
+}
+@media (min-width: 1280px) and (max-height: 980px), (min-width: 1800px) and (max-height: 1150px) {
+  .nx .home.home56.home57[data-density="auto"], .nx .home.home56.home57[data-density="compact"] { padding: 12px; }
+}
+@media (max-width: 1279px) and (min-width: 980px) {
+  .nx .home.home56.home57 {
+    grid-template-columns: minmax(0,1.15fr) minmax(0,1fr);
+    grid-template-areas: "primary market" "cop related" "log log";
+  }
+
+}
+@media (max-width: 979px) and (min-width: 761px) {
+  .nx .home.home56.home57 {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    grid-template-areas: "primary primary" "market cop" "related log";
+  }
+  .nx .home57 .home57-primary-body { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 18px; }
+}
+@media (max-width: 760px) {
+  .nx .home.home56.home57, .nx .home.home56.home57[data-density="compact"] {
+    --desk-gap: 10px; --desk-pad: 14px; --desk-row: 48px; --desk-line: 44px;
+    --desk-vspace: 9px; --desk-launch: 90px; --desk-hero: 76px; --desk-chart: 112px;
+    grid-template-columns: minmax(0,1fr);
+    grid-template-areas: "primary" "market" "cop" "related" "log";
+    padding: 10px;
+  }
+  .nx .home57 .home57-top-actions { justify-content: start; }
+  .nx .home57 .home57-top-actions select { min-height: 44px; }
+  .nx .home57 :is(button,a) { min-height: 44px; }
+  .nx .home57 .fi-brief a { min-height: 44px; }
+  .nx .home57 .home57-preview .trend { max-height: 165px; }
+  .nx .home57 .home57-primary-body { grid-template-columns: minmax(0,1fr); }
+}
+@media (pointer: coarse) {
+  .nx .home.home56.home57 { --desk-row: max(44px, 2.8rem); --desk-line: 44px; }
+  .nx .home57 :is(button,a,select) { min-height: 44px; }
+}
+/* Shared shell: original moderate radius; analysis widgets remain dense and square. */
+.nx .box { border-radius: var(--orbit-radius-panel); }
+.nx .radar56-empty {
+  display: grid;
+  justify-items: start;
+  max-width: 420px;
+  padding: var(--orbit-space-5) 0;
+  gap: var(--orbit-space-2);
+}
+.nx .radar56-empty > svg { width: 28px; height: 28px; color: var(--mint); stroke-width: 1.5; }
+.nx .radar56-empty h2, .nx .radar56-empty p { margin: 0; }
+.nx .radar56-empty button { margin-top: var(--orbit-space-2); }
+
+@media (min-width: 1800px) and (min-height: 1000px) {
+  .nx .home57 .home57-preview .trend { max-height: 420px; }
+}
+@media (min-width: 2200px) and (min-height: 1200px) {
+  .nx .home57 .home57-preview .trend { max-height: 535px; }
+}

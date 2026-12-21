@@ -7,6 +7,7 @@ import os
 import re
 import sys
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -433,6 +434,8 @@ def build_api_fixture_payloads(*, use_environment: bool = False) -> dict[str, di
                 provider_health_payload=provider_payload,
                 war_map_payload=map_news_event_fusion_payload,
                 observation_run=build_fixture_observation_context(),
+                # Fixed research cutoff after the bundled August 10 events. Never rank by build time.
+                now=datetime(2026, 8, 11, tzinfo=timezone.utc),
                 mode="fixture",
             )
         )

@@ -20,6 +20,7 @@ IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
 
 
 PHASE_META: dict[str, tuple[str, str]] = {
+    "NEXT": ("ORBIT NEXT 5.1", "전략 정의, 조건 탐색, 실험, 근거 기반 연구 · 로컬 SIM"),
     "4": ("지도 중심 War Room", "이벤트·레이어·출처 상태를 한 화면에 배치한 지도 제품 기반"),
     "5G": ("웹 제품 표면", "계약 기반 Next.js 상업용 웹 셸과 source-aware 화면 채택"),
     "5H": ("Global Risk Map", "지도·뉴스·시장 전이 관계를 출처와 함께 탐색"),
@@ -92,6 +93,10 @@ SCORECARD = [
 
 def phase_code(name: str) -> str:
     match = re.match(r"phase(?P<major>\d+)(?P<minor>[a-z]?)", name.lower())
+    if name.startswith("phasenext51_"):
+        return "NEXT"
+    if name.startswith(("phasec1_", "phasec2_", "phasec3_")):
+        return name[5:7].upper()
     if not match:
         return "OTHER"
     return f"{match.group('major')}{match.group('minor').upper()}"
@@ -189,7 +194,7 @@ def build_featured_html(screenshots: list[dict[str, object]]) -> str:
     cards: list[str] = []
     for relative_tail, title, description in FEATURED_PATHS:
         key = f"review_workspace/{relative_tail}"
-        row = by_relative.get(key)
+        row = by_relative.get(key) or by_relative.get(key + ".webp")
         if not row:
             continue
         cards.append(
@@ -865,7 +870,9 @@ def embed_screenshots(screenshots: list[dict[str, object]]) -> list[dict[str, ob
         source_path = ROOT / str(row["relative"])
         mime = "image/png" if source_path.suffix.lower() == ".png" else "image/jpeg"
         payload = source_path.read_bytes()
-        if Image is not None:
+        if source_path.suffix.lower() == ".webp":
+            mime = "image/webp"
+        elif Image is not None:
             with Image.open(source_path) as source:
                 source.load()
                 if source.mode in {"RGBA", "LA"}:

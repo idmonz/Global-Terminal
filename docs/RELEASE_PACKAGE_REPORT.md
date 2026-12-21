@@ -1,12 +1,12 @@
 # Release Package Report
 
-- created_at_utc: 2026-07-30T09:44:53.484133+00:00
-- zip_path: `dist/global_market_terminal_20260730T094447Z.zip`
-- selected_file_count_before_manifest: 1855
+- created_at_utc: 2026-12-20T11:30:44.117636+00:00
+- zip_path: `dist/global_market_terminal_20261220T113030Z.zip`
+- selected_file_count_before_manifest: 2025
 - manifest_entry_count: 1
-- expected_zip_entry_count_after_manifest: 1856
-- actual_zip_entry_count_after_manifest: 1856
-- legacy_file_count_alias: 1855
+- expected_zip_entry_count_after_manifest: 2026
+- actual_zip_entry_count_after_manifest: 2026
+- legacy_file_count_alias: 2025
 - external_excluded: true
 - data_cache_excluded: true
 - secrets_excluded: true
@@ -28,6 +28,7 @@
 - `*.safetensors`
 - `*.sqlite`
 - `*.sqlite3`
+- `*.tsbuildinfo`
 - `.env`
 - `.git`
 - `.next`
@@ -63,6 +64,7 @@
 - `finvizfinance`
 - `local_option_chain`
 - `model_weights`
+- `next-env.d.ts`
 - `node_modules`
 - `option_chain_upload`
 - `options_chain_upload`

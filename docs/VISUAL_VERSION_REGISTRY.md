@@ -1,6 +1,6 @@
 # Visual Version Registry
 
-Updated: 2026-07-30
+Updated: 2026-12-14
 
 ## Completion Rule
 
@@ -19,6 +19,7 @@ trail and exact regeneration command.
 
 | Version | Product surface | Capture command | Evidence/report |
 |---|---|---|---|
+| C1 local continuation | Personal Home, asset and World on fixture mode | `npm.cmd --prefix apps/web run visual:phasec1` | `review_workspace/phasec1_visual/summary.json` and [C1 report](C1_LOCAL_REPORT.md) |
 | Phase 5H-6I | Market, map, news, symbol, options, brief, operations iterations | `npm --prefix apps/web run visual:phase<id>` | `apps/web/scripts/capture-phase5h.mjs` through `capture-phase6i.mjs`; corresponding Phase reports |
 | Phase 6J | Identity and tenancy readiness | `npm --prefix apps/web run visual:phase6j` | `review_workspace/phase6j_visual/summary.json` and Phase 6J visual report |
 | Phase 6K | Account Research journey | `npm --prefix apps/web run visual:phase6k` | `review_workspace/phase6k_visual/summary.json` and `docs/PHASE_6K_VISUAL_QA_REPORT.md` |
@@ -117,3 +118,34 @@ page overflow, duplicate IDs, or unlabeled controls. The desktop, Asia, mobile,
 mobile-tall, and fallback images were personally inspected. This map evidence
 does not promote the still-unverified hosted scheduler or claim a commercial
 tile SLA.
+
+## Phase C2 · ORBIT research · 2026-12-14
+
+Run npm.cmd --prefix apps/web run visual:phasec2 with the isolated local research and account test servers described in the Evidence reproduction guide. The summary lives at review_workspace/phasec2_visual/summary.json. All 40 images were inspected, including the working 1440 and touch-emulated 390 layouts. The 10 browser scenarios exercised real controls, invalid drafts, reopen, version comparison, condition evidence, time cutoffs, linked navigation, storage failures, zoom and renderer fallback. See C1_C_UX_REPORT.md for measurements and limits. Historical raw captures were absent. The restored 675 WebP previews are the exact compressed bytes from the previous portable document. Their .webp suffix distinguishes them from originals. The 21 C1 and 40 C2 PNGs remain separate.
+
+## Phase C3 · ORBIT local Radar · 2026-12-15
+
+Run npm.cmd --prefix apps/web run visual:phasec3 with the loopback Next and Python replay services. The script owns the test account server and uses a temporary fixture database. The collector writes review_workspace/c3/new/summary.json and 65 PNGs. This verified run is preserved in review_workspace/phasec3_visual. All 14 scenarios passed, including the shared v2 trace hash, two local test accounts, restart and touch input. See docs/UX_03_REPORT.md for scope and limits. Baseline C2 images remain separate.
+
+## ORBIT NEXT · 2026-12-15
+
+Local SIM, 87 accepted PNGs in review_workspace/phasenext51_visual. Use node apps/web/scripts/capture-next.mjs from the repository with the production build on 3475 and a free loopback 8000, setting QA_PART separately to mobile, journey and screens. See UX_04_DESIGN_REVIEW.md and ORBIT_NEXT_INTEGRATED_QA.md for actual approval limits. Concepts are outside the phase registry.
+
+## ORBIT NEXT 5.3 · local research
+
+Run npm.cmd --prefix apps/web run visual:phase53 with the isolated ICT QA pair on 3482/8052 per NEXT53_INTEGRATED_QA.md. The summary and original captures are in review_workspace/phase53_visual. The separate Visual Review contains the six-width 5.2.1 comparison and the local SIM study. Participant, hardware phone and owner approval are outstanding.
+
+## ORBIT NEXT 5.4 · UX-07
+
+Run `npm.cmd --prefix apps/web run visual:phase54` using local isolated QA (see docs/NEXT54_UX07_REVIEW.md).
+The recording is in `review_workspace/phase54_visual/summary.json`. Test the compiled study, persisted replay and citation with synthetic inputs.
+Real-device and participant validation remain separate.
+
+### ORBIT NEXT 5.5 · UX-08
+
+Run `npm.cmd --prefix apps/web run visual:phase55` against isolated SIM as described in docs/NEXT55_INTEGRATED_QA.md.
+The 48 views and raw interactions are written to review_workspace/phase55_visual. Phone widths use Chrome emulation.
+
+## ORBIT NEXT 5.7 · Adaptive Home density
+
+Run `npm --prefix apps/web run visual:phase57` after production build with Python and Chromium available. Eight viewports, density preferences, adaptive World content, Korean light, keyboard and connected navigation are verified against a synthetic temporary API. See NEXT57_ADAPTIVE_DENSITY.md for dimensions, metrics, and limits. No production phase promotion or live-provider change.

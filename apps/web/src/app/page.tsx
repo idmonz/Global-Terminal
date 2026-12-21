@@ -13,6 +13,9 @@ import { WatchlistDesk } from "@/components/WatchlistDesk";
 import { AttentionDesk } from "@/components/AttentionDesk";
 import { WatchlistAlertManager } from "@/components/WatchlistAlertManager";
 import Link from "next/link";
+import { cookies } from "next/headers";
+import PersonalWorkspace from "@/components/personal/PersonalWorkspace";
+import { personalData } from "@/lib/personal-data";
 
 import {
   FIXTURE_DEFINITIONS,
@@ -48,6 +51,7 @@ import {
 } from "@/lib/product-routes";
 
 type PageSearchParams = Promise<{
+  workspace?: string | string[];
   view?: string | string[];
   mode?: string | string[];
   symbol?: string | string[];
@@ -154,6 +158,11 @@ export default async function Home({ searchParams }: { searchParams?: PageSearch
   const isCommandProduct = requestedView === "command-workspace";
   const isNewsProduct = requestedView === "news";
   const isMarketProductHome = !requestedView || requestedView === "home" || requestedView === "market-intelligence";
+  if (firstParam(params?.workspace) === "personal" && firstParam(params?.mode) === "fixture"
+      && (isMarketProductHome || isMapProduct || isAssetRoute || ["news","portfolio-risk","research-memory","daily-brief","attention-desk","watchlist-desk","studio","radar"].includes(requestedView??""))) {
+    return <PersonalWorkspace data={await personalData()} account={(await cookies()).has("gt_session")}
+      spatialEnabled={process.env.GT_SPATIAL !== "off"} />;
+  }
   const memoryMode = firstParam(params?.mode) === "local" ? "local" : "demo";
   const watchlistMode = firstParam(params?.mode) === "local" ? "local" : "fixture";
   const attentionMode = firstParam(params?.mode) === "fixture" ? "fixture" : "cache";
@@ -860,6 +869,10 @@ function MarketProductHome({
           <p>Start with cross-asset context, then move directly into an instrument workstation without losing URL state.</p>
         </div>
         <div className="market-home-actions">
+          <Link href="/orbit?mode=fixture" prefetch={false}><span>ORBIT NEXT</span><strong>Research desk</strong><small>Local · SIM</small></Link>
+          <Link href="/?view=home&mode=fixture&workspace=personal" prefetch={false}>
+            <span>Personal</span><strong>My workspace</strong><small>Local profile / synthetic demo</small>
+          </Link>
           <Link href={`/?view=attention-desk&mode=${runtimeMode === "fixture" ? "fixture" : "cache"}`}>
             <span>Review</span><strong>Attention Desk</strong><small>Material change / source health / exact evidence</small>
           </Link>
